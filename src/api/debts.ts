@@ -1,0 +1,37 @@
+import { api, getApiArray, getApiObject } from "./client";
+import { Debt, DebtRole } from "../types";
+
+export async function fetchDebts() {
+  const response = await api.get<Debt[]>("/debts");
+  return getApiArray<Debt>(response.data, ["debts"]);
+}
+
+export async function createDebt(payload: {
+  personId: string;
+  role: DebtRole;
+  amount: number;
+  note?: string;
+  debtDate: string;
+}) {
+  const response = await api.post<Debt>("/debts", payload);
+  return getApiObject<Debt>(response.data, ["debt"]);
+}
+
+export async function updateDebt(
+  id: string,
+  payload: {
+    personId: string;
+    role: DebtRole;
+    amount: number;
+    note?: string;
+    debtDate: string;
+  }
+) {
+  const response = await api.put<Debt>(`/debts/${id}`, payload);
+  return getApiObject<Debt>(response.data, ["debt"]);
+}
+
+export async function deleteDebt(id: string) {
+  const response = await api.delete(`/debts/${id}`);
+  return response.data;
+}
