@@ -18,11 +18,11 @@ export function SectionTitle({ title, subtitle }: SectionTitleProps) {
 
 const styles = StyleSheet.create({
   wrapper: {
-    gap: 4
+    gap: 6
   },
   title: {
     color: colors.text,
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: "800"
   },
   subtitle: {

@@ -37,16 +37,16 @@ export default function TransactionsScreen() {
   );
 
   const handleDelete = (id: string) => {
-    Alert.alert("Xoa giao dich", "Ban co chac muon xoa giao dich nay?", [
-      { text: "Huy", style: "cancel" },
+    Alert.alert("Xóa giao dịch", "Bạn có chắc muốn xóa giao dịch này?", [
+      { text: "Hủy", style: "cancel" },
       {
-        text: "Xoa",
+        text: "Xóa",
         style: "destructive",
         onPress: () => {
           void removeItem(id)
-            .then(() => showSuccess("Da xoa giao dich"))
+            .then(() => showSuccess("Đã xóa giao dịch"))
             .catch((deleteError) =>
-              showError(deleteError instanceof Error ? deleteError.message : "Khong the xoa giao dich")
+              showError(deleteError instanceof Error ? deleteError.message : "Không thể xóa giao dịch")
             );
         }
       }
@@ -55,21 +55,25 @@ export default function TransactionsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Thu chi" subtitle="Quan ly giao dich theo thang va danh muc" />
+      <SectionTitle title="Thu chi" subtitle="Quản lý giao dịch theo tháng và danh mục" />
       <FilterMonthYear
         month={filter.month}
         year={filter.year}
         onChange={(month, year) => setFilter({ month, year })}
       />
-      <AppButton title="Them giao dich" onPress={() => router.push("/transactions/create")} />
+      <AppButton
+        title="Thêm giao dịch"
+        icon="add"
+        onPress={() => router.push("/transactions/create")}
+      />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.grid}>
-        <SummaryCard title="Tong thu" value={summary.income} variant="income" />
-        <SummaryCard title="Tong chi" value={summary.expense} variant="expense" />
+        <SummaryCard title="Tổng thu" value={summary.income} variant="income" />
+        <SummaryCard title="Tổng chi" value={summary.expense} variant="expense" />
       </View>
-      <SummaryCard title="Can doi" value={summary.income - summary.expense} />
+      <SummaryCard title="Cân đối" value={summary.income - summary.expense} />
 
       {loading && !items.length ? <LoadingView /> : null}
 
@@ -85,8 +89,8 @@ export default function TransactionsScreen() {
           ))
         ) : (
           <EmptyState
-            title="Chua co giao dich"
-            description="Them giao dich dau tien de bat dau theo doi dong tien."
+            title="Chưa có giao dịch"
+            description="Thêm giao dịch đầu tiên để bắt đầu theo dõi dòng tiền."
           />
         )}
       </View>

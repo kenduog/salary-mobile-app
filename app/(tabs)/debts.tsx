@@ -11,6 +11,7 @@ import { SummaryCard } from "@/src/components/SummaryCard";
 import { colors } from "@/src/constants/colors";
 import { useDebts } from "@/src/hooks/useDebts";
 import { DebtRole } from "@/src/types";
+import { debtRoleLabel } from "@/src/utils/labels";
 import { showError, showSuccess } from "@/src/utils/toast";
 
 type RoleFilter = DebtRole | "all";
@@ -32,16 +33,16 @@ export default function DebtsScreen() {
     .reduce((total, item) => total + item.amount, 0);
 
   const handleDelete = (id: string) => {
-    Alert.alert("Xoa cong no", "Ban co chac muon xoa cong no nay?", [
-      { text: "Huy", style: "cancel" },
+    Alert.alert("Xóa công nợ", "Bạn có chắc muốn xóa công nợ này?", [
+      { text: "Hủy", style: "cancel" },
       {
-        text: "Xoa",
+        text: "Xóa",
         style: "destructive",
         onPress: () => {
           void removeItem(id)
-            .then(() => showSuccess("Da xoa cong no"))
+            .then(() => showSuccess("Đã xóa công nợ"))
             .catch((deleteError) =>
-              showError(deleteError instanceof Error ? deleteError.message : "Khong the xoa cong no")
+              showError(deleteError instanceof Error ? deleteError.message : "Không thể xóa công nợ")
             );
         }
       }
@@ -50,30 +51,30 @@ export default function DebtsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Cong no" subtitle="Theo doi no phai thu va no phai tra" />
-      <AppButton title="Them cong no" onPress={() => router.push("/debts/create")} />
+      <SectionTitle title="Công nợ" subtitle="Theo dõi nợ phải thu và nợ phải trả" />
+      <AppButton title="Thêm công nợ" icon="add" onPress={() => router.push("/debts/create")} />
 
       <View style={styles.grid}>
-        <SummaryCard title="Nguoi khac no ban" value={debtorTotal} variant="income" />
-        <SummaryCard title="Ban no nguoi khac" value={creditorTotal} variant="expense" />
+        <SummaryCard title="Người khác nợ bạn" value={debtorTotal} variant="income" />
+        <SummaryCard title="Bạn nợ người khác" value={creditorTotal} variant="expense" />
       </View>
-      <SummaryCard title="Chenh lech" value={debtorTotal - creditorTotal} />
+      <SummaryCard title="Chênh lệch" value={debtorTotal - creditorTotal} />
 
       <View style={styles.filterRow}>
         <AppButton
-          title="Tat ca"
+          title="Tất cả"
           variant={roleFilter === "all" ? "primary" : "secondary"}
           onPress={() => setRoleFilter("all")}
           style={styles.filterButton}
         />
         <AppButton
-          title="Debtor"
+          title={debtRoleLabel.debtor}
           variant={roleFilter === "debtor" ? "primary" : "secondary"}
           onPress={() => setRoleFilter("debtor")}
           style={styles.filterButton}
         />
         <AppButton
-          title="Creditor"
+          title={debtRoleLabel.creditor}
           variant={roleFilter === "creditor" ? "primary" : "secondary"}
           onPress={() => setRoleFilter("creditor")}
           style={styles.filterButton}
@@ -95,8 +96,8 @@ export default function DebtsScreen() {
           ))
         ) : (
           <EmptyState
-            title="Chua co cong no"
-            description="Them cong no moi de theo doi ai dang no ban va ban dang no ai."
+            title="Chưa có công nợ"
+            description="Thêm công nợ mới để theo dõi ai đang nợ bạn và bạn đang nợ ai."
           />
         )}
       </View>

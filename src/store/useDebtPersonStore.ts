@@ -31,7 +31,7 @@ export const useDebtPersonStore = create<DebtPersonState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tai nguoi cong no")
+        error: getApiErrorMessage(error, "Không thể tải người công nợ")
       });
     }
   },
@@ -43,7 +43,7 @@ export const useDebtPersonStore = create<DebtPersonState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tao nguoi cong no")
+        error: getApiErrorMessage(error, "Không thể tạo người công nợ")
       });
       throw error;
     }
@@ -59,7 +59,7 @@ export const useDebtPersonStore = create<DebtPersonState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the cap nhat nguoi cong no")
+        error: getApiErrorMessage(error, "Không thể cập nhật người công nợ")
       });
       throw error;
     }
@@ -75,7 +75,7 @@ export const useDebtPersonStore = create<DebtPersonState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the xoa nguoi cong no")
+        error: getApiErrorMessage(error, "Không thể xóa người công nợ")
       });
       throw error;
     }

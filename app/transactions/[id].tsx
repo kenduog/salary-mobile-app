@@ -6,12 +6,14 @@ import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
+import { CategorySelect } from "@/src/components/CategorySelect";
+import { DatePickerField } from "@/src/components/DatePickerField";
 import { LoadingView } from "@/src/components/LoadingView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useCategories } from "@/src/hooks/useCategories";
 import { useTransactions } from "@/src/hooks/useTransactions";
-import { getCurrentMonthYear } from "@/src/utils/date";
+import { getCurrentMonthYear, toISODate } from "@/src/utils/date";
 import { showError, showSuccess } from "@/src/utils/toast";
 import { transactionSchema } from "@/src/validations/transaction.schema";
 
@@ -19,7 +21,7 @@ export default function TransactionDetailScreen() {
   const current = getCurrentMonthYear();
   const params = useLocalSearchParams<{ id: string | string[] }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const { data: categories } = useCategories();
+  const { data: categories, createItem: createCategory } = useCategories();
   const { data, loading, updateItem, removeItem } = useTransactions(current.month, current.year);
   const categoryItems = Array.isArray(categories) ? categories : [];
   const transactionItems = Array.isArray(data) ? data : [];
@@ -38,7 +40,7 @@ export default function TransactionDetailScreen() {
   useEffect(() => {
     if (item) {
       reset({
-        date: item.date?.slice(0, 10),
+        date: toISODate(item.date),
         categoryId: item.categoryId._id,
         amount: String(item.amount),
         note: item.note || ""
@@ -58,10 +60,10 @@ export default function TransactionDetailScreen() {
         ...values,
         amount: Number(values.amount)
       });
-      showSuccess("Da cap nhat giao dich");
+      showSuccess("Đã cập nhật giao dịch");
       router.back();
     } catch (error) {
-      showError(error instanceof Error ? error.message : "Khong the cap nhat giao dich");
+      showError(error instanceof Error ? error.message : "Không thể cập nhật giao dịch");
     }
   });
 
@@ -70,19 +72,19 @@ export default function TransactionDetailScreen() {
       return;
     }
 
-    Alert.alert("Xoa giao dich", "Ban co chac muon xoa giao dich nay?", [
-      { text: "Huy", style: "cancel" },
+    Alert.alert("Xóa giao dịch", "Bạn có chắc muốn xóa giao dịch này?", [
+      { text: "Hủy", style: "cancel" },
       {
-        text: "Xoa",
+        text: "Xóa",
         style: "destructive",
         onPress: () => {
           void removeItem(id)
             .then(() => {
-              showSuccess("Da xoa giao dich");
+              showSuccess("Đã xóa giao dịch");
               router.back();
             })
             .catch((error) =>
-              showError(error instanceof Error ? error.message : "Khong the xoa giao dich")
+              showError(error instanceof Error ? error.message : "Không thể xóa giao dịch")
             );
         }
       }
@@ -96,25 +98,23 @@ export default function TransactionDetailScreen() {
   if (!item) {
     return (
       <View style={styles.emptyWrap}>
-        <Text style={styles.emptyText}>Khong tim thay giao dich can sua.</Text>
+        <Text style={styles.emptyText}>Không tìm thấy giao dịch cần sửa.</Text>
       </View>
     );
   }
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Sua giao dich" subtitle="Cap nhat danh muc, so tien va ngay giao dich" />
+      <SectionTitle title="Sửa giao dịch" subtitle="Cập nhật danh mục, số tiền và ngày giao dịch" />
 
       <Controller
         control={control}
         name="date"
         render={({ field }) => (
-          <AppInput
-            label="Ngay"
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
+          <DatePickerField
+            label="Ngày"
             value={field.value}
-            placeholder="YYYY-MM-DD"
+            onChange={field.onChange}
             error={formState.errors.date?.message as string | undefined}
           />
         )}
@@ -125,7 +125,7 @@ export default function TransactionDetailScreen() {
         name="amount"
         render={({ field }) => (
           <AppInput
-            label="So tien"
+            label="Số tiền"
             keyboardType="numeric"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
@@ -140,7 +140,7 @@ export default function TransactionDetailScreen() {
         name="note"
         render={({ field }) => (
           <AppInput
-            label="Ghi chu"
+            label="Ghi chú"
             multiline
             onBlur={field.onBlur}
             onChangeText={field.onChange}
@@ -149,25 +149,21 @@ export default function TransactionDetailScreen() {
         )}
       />
 
-      <View style={styles.optionWrap}>
-        <Text style={styles.label}>Danh muc</Text>
-        {formState.errors.categoryId?.message ? (
-          <Text style={styles.error}>{formState.errors.categoryId.message as string}</Text>
-        ) : null}
-        <View style={styles.optionList}>
-          {categoryItems.map((category) => (
-            <AppButton
-              key={category._id}
-              title={`${category.name} (${category.type})`}
-              variant={selectedCategory === category._id ? "primary" : "secondary"}
-              onPress={() => setValue("categoryId", category._id)}
-            />
-          ))}
-        </View>
-      </View>
+      <CategorySelect
+        value={selectedCategory}
+        categories={categoryItems}
+        error={formState.errors.categoryId?.message as string | undefined}
+        onChange={(categoryId) => setValue("categoryId", categoryId, { shouldValidate: true })}
+        onCreate={createCategory}
+      />
 
-      <AppButton title="Cap nhat" onPress={onSubmit} disabled={formState.isSubmitting} />
-      <AppButton title="Xoa giao dich" variant="danger" onPress={onDelete} />
+      <AppButton
+        title="Cập nhật"
+        icon="checkmark-circle-outline"
+        onPress={onSubmit}
+        disabled={formState.isSubmitting}
+      />
+      <AppButton title="Xóa giao dịch" icon="trash-outline" variant="danger" onPress={onDelete} />
     </ScrollView>
   );
 }
@@ -177,21 +173,6 @@ const styles = StyleSheet.create({
     gap: 16,
     padding: 16,
     paddingBottom: 32
-  },
-  optionWrap: {
-    gap: 8
-  },
-  label: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: "600"
-  },
-  optionList: {
-    gap: 10
-  },
-  error: {
-    color: colors.danger,
-    fontSize: 13
   },
   emptyWrap: {
     alignItems: "center",

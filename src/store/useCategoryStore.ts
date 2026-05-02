@@ -14,8 +14,8 @@ interface CategoryState {
   loading: boolean;
   error: string | null;
   fetchData: () => Promise<void>;
-  createItem: (payload: { name: string; type: CategoryType }) => Promise<void>;
-  updateItem: (id: string, payload: { name: string; type: CategoryType }) => Promise<void>;
+  createItem: (payload: { name: string; type: CategoryType }) => Promise<Category>;
+  updateItem: (id: string, payload: { name: string; type: CategoryType }) => Promise<Category>;
   removeItem: (id: string) => Promise<void>;
 }
 
@@ -31,7 +31,7 @@ export const useCategoryStore = create<CategoryState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tai danh muc")
+        error: getApiErrorMessage(error, "Không thể tải danh mục")
       });
     }
   },
@@ -40,10 +40,11 @@ export const useCategoryStore = create<CategoryState>((set) => ({
       set({ loading: true, error: null });
       const item = await createCategory(payload);
       set((state) => ({ data: [item, ...state.data], loading: false }));
+      return item;
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tao danh muc")
+        error: getApiErrorMessage(error, "Không thể tạo danh mục")
       });
       throw error;
     }
@@ -56,10 +57,11 @@ export const useCategoryStore = create<CategoryState>((set) => ({
         data: state.data.map((entry) => (entry._id === id ? item : entry)),
         loading: false
       }));
+      return item;
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the cap nhat danh muc")
+        error: getApiErrorMessage(error, "Không thể cập nhật danh mục")
       });
       throw error;
     }
@@ -75,7 +77,7 @@ export const useCategoryStore = create<CategoryState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the xoa danh muc")
+        error: getApiErrorMessage(error, "Không thể xóa danh mục")
       });
       throw error;
     }

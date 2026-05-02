@@ -8,6 +8,7 @@ import { AppInput } from "@/src/components/AppInput";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useCategories } from "@/src/hooks/useCategories";
+import { categoryTypeLabel } from "@/src/utils/labels";
 import { showError, showSuccess } from "@/src/utils/toast";
 import { categorySchema } from "@/src/validations/category.schema";
 
@@ -26,43 +27,45 @@ export default function CreateCategoryScreen() {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await createItem(values);
-      showSuccess("Da tao danh muc");
+      showSuccess("Đã tạo danh mục");
       router.back();
     } catch (error) {
-      showError(error instanceof Error ? error.message : "Khong the tao danh muc");
+      showError(error instanceof Error ? error.message : "Không thể tạo danh mục");
     }
   });
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Them loai thu chi" subtitle="Tao danh muc moi cho giao dich" />
+      <SectionTitle title="Thêm danh mục" subtitle="Tạo danh mục tùy chỉnh cho giao dịch" />
 
       <Controller
         control={control}
         name="name"
         render={({ field }) => (
           <AppInput
-            label="Ten danh muc"
+            label="Tên danh mục"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             value={field.value}
             error={formState.errors.name?.message as string | undefined}
-            placeholder="Vi du: Luong, An uong"
+            placeholder="Ví dụ: Lương, Ăn uống"
           />
         )}
       />
 
       <View style={styles.optionWrap}>
-        <Text style={styles.label}>Loai</Text>
+        <Text style={styles.label}>Loại danh mục</Text>
         <View style={styles.optionRow}>
           <AppButton
-            title="Income"
+            title={categoryTypeLabel.income}
+            icon="arrow-down-circle-outline"
             variant={selectedType === "income" ? "primary" : "secondary"}
             onPress={() => setValue("type", "income")}
             style={styles.optionButton}
           />
           <AppButton
-            title="Expense"
+            title={categoryTypeLabel.expense}
+            icon="arrow-up-circle-outline"
             variant={selectedType === "expense" ? "primary" : "secondary"}
             onPress={() => setValue("type", "expense")}
             style={styles.optionButton}
@@ -70,7 +73,12 @@ export default function CreateCategoryScreen() {
         </View>
       </View>
 
-      <AppButton title="Luu danh muc" onPress={onSubmit} disabled={formState.isSubmitting} />
+      <AppButton
+        title="Lưu danh mục"
+        icon="checkmark-circle-outline"
+        onPress={onSubmit}
+        disabled={formState.isSubmitting}
+      />
     </ScrollView>
   );
 }

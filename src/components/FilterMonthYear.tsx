@@ -18,12 +18,12 @@ export function FilterMonthYear({ month, year, onChange }: FilterMonthYearProps)
 
   return (
     <AppCard style={styles.card}>
-      <AppButton title="Truoc" variant="secondary" onPress={() => shiftMonth(-1)} />
+      <AppButton title="Trước" icon="chevron-back" variant="secondary" onPress={() => shiftMonth(-1)} />
       <View style={styles.labelWrap}>
-        <Text style={styles.label}>Thang {month}</Text>
+        <Text style={styles.label}>Tháng {month}</Text>
         <Text style={styles.year}>{year}</Text>
       </View>
-      <AppButton title="Sau" variant="secondary" onPress={() => shiftMonth(1)} />
+      <AppButton title="Sau" icon="chevron-forward" variant="secondary" onPress={() => shiftMonth(1)} />
     </AppCard>
   );
 }
@@ -33,7 +33,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexDirection: "row",
     gap: 12,
-    justifyContent: "space-between"
+    justifyContent: "space-between",
+    padding: 12
   },
   labelWrap: {
     alignItems: "center",

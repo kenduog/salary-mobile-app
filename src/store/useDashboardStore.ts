@@ -27,7 +27,7 @@ export const useDashboardStore = create<DashboardState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tai dashboard")
+        error: getApiErrorMessage(error, "Không thể tải tổng quan")
       });
     }
   }

@@ -5,11 +5,13 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
+import { DatePickerField } from "@/src/components/DatePickerField";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useDebtPersons } from "@/src/hooks/useDebtPersons";
 import { useDebts } from "@/src/hooks/useDebts";
 import { getTodayISODate } from "@/src/utils/date";
+import { debtRoleLabel } from "@/src/utils/labels";
 import { showError, showSuccess } from "@/src/utils/toast";
 import { debtSchema } from "@/src/validations/debt.schema";
 
@@ -37,28 +39,28 @@ export default function CreateDebtScreen() {
         ...values,
         amount: Number(values.amount)
       });
-      showSuccess("Da tao cong no");
+      showSuccess("Đã tạo công nợ");
       router.back();
     } catch (error) {
-      showError(error instanceof Error ? error.message : "Khong the tao cong no");
+      showError(error instanceof Error ? error.message : "Không thể tạo công nợ");
     }
   });
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Them cong no" subtitle="Nhap thong tin no phai thu hoac phai tra" />
+      <SectionTitle title="Thêm công nợ" subtitle="Nhập thông tin nợ phải thu hoặc phải trả" />
 
       <View style={styles.optionWrap}>
-        <Text style={styles.label}>Vai tro</Text>
+        <Text style={styles.label}>Vai trò</Text>
         <View style={styles.optionRow}>
           <AppButton
-            title="Debtor"
+            title={debtRoleLabel.debtor}
             variant={selectedRole === "debtor" ? "primary" : "secondary"}
             onPress={() => setValue("role", "debtor")}
             style={styles.optionButton}
           />
           <AppButton
-            title="Creditor"
+            title={debtRoleLabel.creditor}
             variant={selectedRole === "creditor" ? "primary" : "secondary"}
             onPress={() => setValue("role", "creditor")}
             style={styles.optionButton}
@@ -67,7 +69,7 @@ export default function CreateDebtScreen() {
       </View>
 
       <View style={styles.optionWrap}>
-        <Text style={styles.label}>Nguoi cong no</Text>
+        <Text style={styles.label}>Người công nợ</Text>
         {formState.errors.personId?.message ? (
           <Text style={styles.error}>{formState.errors.personId.message as string}</Text>
         ) : null}
@@ -82,7 +84,7 @@ export default function CreateDebtScreen() {
               />
             ))
           ) : (
-            <Text style={styles.emptyText}>Chua co nguoi cong no. Vao Cau hinh de tao truoc.</Text>
+            <Text style={styles.emptyText}>Chưa có người công nợ. Vào Cấu hình để tạo trước.</Text>
           )}
         </View>
       </View>
@@ -91,12 +93,10 @@ export default function CreateDebtScreen() {
         control={control}
         name="debtDate"
         render={({ field }) => (
-          <AppInput
-            label="Ngay"
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
+          <DatePickerField
+            label="Ngày"
             value={field.value}
-            placeholder="YYYY-MM-DD"
+            onChange={field.onChange}
             error={formState.errors.debtDate?.message as string | undefined}
           />
         )}
@@ -107,7 +107,7 @@ export default function CreateDebtScreen() {
         name="amount"
         render={({ field }) => (
           <AppInput
-            label="So tien"
+            label="Số tiền"
             keyboardType="numeric"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
@@ -122,7 +122,7 @@ export default function CreateDebtScreen() {
         name="note"
         render={({ field }) => (
           <AppInput
-            label="Ghi chu"
+            label="Ghi chú"
             multiline
             onBlur={field.onBlur}
             onChangeText={field.onChange}
@@ -131,7 +131,12 @@ export default function CreateDebtScreen() {
         )}
       />
 
-      <AppButton title="Luu cong no" onPress={onSubmit} disabled={formState.isSubmitting} />
+      <AppButton
+        title="Lưu công nợ"
+        icon="checkmark-circle-outline"
+        onPress={onSubmit}
+        disabled={formState.isSubmitting}
+      />
     </ScrollView>
   );
 }

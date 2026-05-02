@@ -22,33 +22,38 @@ export default function CreateDebtPersonScreen() {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await createItem(values);
-      showSuccess("Da tao nguoi cong no");
+      showSuccess("Đã tạo người công nợ");
       router.back();
     } catch (error) {
-      showError(error instanceof Error ? error.message : "Khong the tao nguoi cong no");
+      showError(error instanceof Error ? error.message : "Không thể tạo người công nợ");
     }
   });
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Them nguoi cong no" subtitle="Tao nguoi moi de gan vao phieu cong no" />
+      <SectionTitle title="Thêm người công nợ" subtitle="Tạo người mới để gắn vào phiếu công nợ" />
 
       <Controller
         control={control}
         name="name"
         render={({ field }) => (
           <AppInput
-            label="Ten nguoi"
+            label="Tên người"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             value={field.value}
             error={formState.errors.name?.message as string | undefined}
-            placeholder="Vi du: Anh Nam, Chi Hoa"
+            placeholder="Ví dụ: Anh Nam, Chị Hoa"
           />
         )}
       />
 
-      <AppButton title="Luu nguoi" onPress={onSubmit} disabled={formState.isSubmitting} />
+      <AppButton
+        title="Lưu người"
+        icon="checkmark-circle-outline"
+        onPress={onSubmit}
+        disabled={formState.isSubmitting}
+      />
     </ScrollView>
   );
 }

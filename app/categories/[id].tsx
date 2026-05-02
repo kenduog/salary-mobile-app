@@ -10,6 +10,7 @@ import { LoadingView } from "@/src/components/LoadingView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useCategories } from "@/src/hooks/useCategories";
+import { categoryTypeLabel } from "@/src/utils/labels";
 import { showError, showSuccess } from "@/src/utils/toast";
 import { categorySchema } from "@/src/validations/category.schema";
 
@@ -46,10 +47,10 @@ export default function CategoryDetailScreen() {
 
     try {
       await updateItem(id, values);
-      showSuccess("Da cap nhat danh muc");
+      showSuccess("Đã cập nhật danh mục");
       router.back();
     } catch (error) {
-      showError(error instanceof Error ? error.message : "Khong the cap nhat danh muc");
+      showError(error instanceof Error ? error.message : "Không thể cập nhật danh mục");
     }
   });
 
@@ -58,19 +59,19 @@ export default function CategoryDetailScreen() {
       return;
     }
 
-    Alert.alert("Xoa danh muc", "Ban co chac muon xoa danh muc nay?", [
-      { text: "Huy", style: "cancel" },
+    Alert.alert("Xóa danh mục", "Bạn có chắc muốn xóa danh mục này?", [
+      { text: "Hủy", style: "cancel" },
       {
-        text: "Xoa",
+        text: "Xóa",
         style: "destructive",
         onPress: () => {
           void removeItem(id)
             .then(() => {
-              showSuccess("Da xoa danh muc");
+              showSuccess("Đã xóa danh mục");
               router.back();
             })
             .catch((error) =>
-              showError(error instanceof Error ? error.message : "Khong the xoa danh muc")
+              showError(error instanceof Error ? error.message : "Không thể xóa danh mục")
             );
         }
       }
@@ -84,21 +85,21 @@ export default function CategoryDetailScreen() {
   if (!item) {
     return (
       <View style={styles.emptyWrap}>
-        <Text style={styles.emptyText}>Khong tim thay danh muc can sua.</Text>
+        <Text style={styles.emptyText}>Không tìm thấy danh mục cần sửa.</Text>
       </View>
     );
   }
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Sua loai thu chi" subtitle="Cap nhat ten va loai danh muc" />
+      <SectionTitle title="Sửa danh mục" subtitle="Cập nhật tên và loại danh mục tùy chỉnh" />
 
       <Controller
         control={control}
         name="name"
         render={({ field }) => (
           <AppInput
-            label="Ten danh muc"
+            label="Tên danh mục"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             value={field.value}
@@ -108,16 +109,18 @@ export default function CategoryDetailScreen() {
       />
 
       <View style={styles.optionWrap}>
-        <Text style={styles.label}>Loai</Text>
+        <Text style={styles.label}>Loại danh mục</Text>
         <View style={styles.optionRow}>
           <AppButton
-            title="Income"
+            title={categoryTypeLabel.income}
+            icon="arrow-down-circle-outline"
             variant={selectedType === "income" ? "primary" : "secondary"}
             onPress={() => setValue("type", "income")}
             style={styles.optionButton}
           />
           <AppButton
-            title="Expense"
+            title={categoryTypeLabel.expense}
+            icon="arrow-up-circle-outline"
             variant={selectedType === "expense" ? "primary" : "secondary"}
             onPress={() => setValue("type", "expense")}
             style={styles.optionButton}
@@ -125,8 +128,13 @@ export default function CategoryDetailScreen() {
         </View>
       </View>
 
-      <AppButton title="Cap nhat" onPress={onSubmit} disabled={formState.isSubmitting} />
-      <AppButton title="Xoa danh muc" variant="danger" onPress={onDelete} />
+      <AppButton
+        title="Cập nhật"
+        icon="checkmark-circle-outline"
+        onPress={onSubmit}
+        disabled={formState.isSubmitting}
+      />
+      <AppButton title="Xóa danh mục" icon="trash-outline" variant="danger" onPress={onDelete} />
     </ScrollView>
   );
 }

@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { forwardRef, useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 
 import { colors } from "../constants/colors";
@@ -9,15 +9,33 @@ interface AppInputProps extends TextInputProps {
 }
 
 export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
-  { label, error, style, ...props },
+  { label, error, style, value, onChangeText, ...props },
   ref
 ) {
+  const [innerValue, setInnerValue] = useState(String(value ?? ""));
+
+  useEffect(() => {
+    const nextValue = String(value ?? "");
+    if (nextValue !== innerValue) {
+      setInnerValue(nextValue);
+    }
+  }, [innerValue, value]);
+
+  const handleChangeText = (text: string) => {
+    setInnerValue(text);
+    onChangeText?.(text);
+  };
+
   return (
     <View style={styles.wrapper}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         ref={ref}
+        autoCapitalize={props.autoCapitalize ?? "sentences"}
         placeholderTextColor={colors.muted}
+        textAlignVertical={props.multiline ? "top" : "center"}
+        value={innerValue}
+        onChangeText={handleChangeText}
         style={[styles.input, props.multiline && styles.multiline, style]}
         {...props}
       />
@@ -37,8 +55,8 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 14,
+    borderColor: colors.borderStrong,
+    borderRadius: 8,
     borderWidth: 1,
     color: colors.text,
     fontSize: 15,

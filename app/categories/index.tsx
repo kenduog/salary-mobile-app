@@ -8,6 +8,7 @@ import { LoadingView } from "@/src/components/LoadingView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useCategories } from "@/src/hooks/useCategories";
+import { categoryTypeDescription, categoryTypeLabel } from "@/src/utils/labels";
 import { showError, showSuccess } from "@/src/utils/toast";
 
 export default function CategoriesIndexScreen() {
@@ -16,16 +17,16 @@ export default function CategoriesIndexScreen() {
   const items = [...categoryItems].sort((a, b) => a.name.localeCompare(b.name));
 
   const handleDelete = (id: string) => {
-    Alert.alert("Xoa danh muc", "Ban co chac muon xoa danh muc nay?", [
-      { text: "Huy", style: "cancel" },
+    Alert.alert("Xóa danh mục", "Bạn có chắc muốn xóa danh mục này?", [
+      { text: "Hủy", style: "cancel" },
       {
-        text: "Xoa",
+        text: "Xóa",
         style: "destructive",
         onPress: () => {
           void removeItem(id)
-            .then(() => showSuccess("Da xoa danh muc"))
+            .then(() => showSuccess("Đã xóa danh mục"))
             .catch((deleteError) =>
-              showError(deleteError instanceof Error ? deleteError.message : "Khong the xoa danh muc")
+              showError(deleteError instanceof Error ? deleteError.message : "Không thể xóa danh mục")
             );
         }
       }
@@ -34,8 +35,15 @@ export default function CategoriesIndexScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Loai thu chi" subtitle="Danh muc dung cho giao dich thu va chi" />
-      <AppButton title="Them danh muc" onPress={() => router.push("/categories/create")} />
+      <View style={styles.headerRow}>
+        <SectionTitle title="Danh mục" subtitle="Tự tạo danh mục thu và chi theo nhu cầu" />
+        <AppButton
+          title="Thêm"
+          icon="add"
+          onPress={() => router.push("/categories/create")}
+          style={styles.addButton}
+        />
+      </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading && !items.length ? <LoadingView /> : null}
@@ -47,38 +55,41 @@ export default function CategoriesIndexScreen() {
               <View style={styles.cardHeader}>
                 <View style={styles.cardText}>
                   <Text style={styles.title}>{item.name}</Text>
-                  <Text
-                    style={[
-                      styles.badge,
-                      item.type === "income" ? styles.income : styles.expense
-                    ]}
-                  >
-                    {item.type === "income" ? "Income" : "Expense"}
-                  </Text>
+                  <Text style={styles.description}>{categoryTypeDescription[item.type]}</Text>
                 </View>
-                <View style={styles.actions}>
-                  <AppButton
-                    title="Sua"
-                    variant="secondary"
-                    onPress={() =>
-                      router.push({ pathname: "/categories/[id]", params: { id: item._id } })
-                    }
-                    style={styles.actionButton}
-                  />
-                  <AppButton
-                    title="Xoa"
-                    variant="danger"
-                    onPress={() => handleDelete(item._id)}
-                    style={styles.actionButton}
-                  />
-                </View>
+                <Text
+                  style={[
+                    styles.badge,
+                    item.type === "income" ? styles.income : styles.expense
+                  ]}
+                >
+                  {categoryTypeLabel[item.type]}
+                </Text>
+              </View>
+              <View style={styles.actions}>
+                <AppButton
+                  title="Sửa"
+                  icon="create-outline"
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({ pathname: "/categories/[id]", params: { id: item._id } })
+                  }
+                  style={styles.actionButton}
+                />
+                <AppButton
+                  title="Xóa"
+                  icon="trash-outline"
+                  variant="danger"
+                  onPress={() => handleDelete(item._id)}
+                  style={styles.actionButton}
+                />
               </View>
             </AppCard>
           ))
         ) : (
           <EmptyState
-            title="Chua co danh muc"
-            description="Hay tao danh muc income va expense de su dung trong form giao dich."
+            title="Chưa có danh mục"
+            description="Tạo danh mục thu hoặc chi để dùng trong form giao dịch."
           />
         )}
       </View>
@@ -92,6 +103,15 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 32
   },
+  headerRow: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between"
+  },
+  addButton: {
+    minWidth: 104
+  },
   error: {
     color: colors.danger
   },
@@ -99,32 +119,43 @@ const styles = StyleSheet.create({
     gap: 12
   },
   card: {
-    gap: 14
+    gap: 14,
+    padding: 14
   },
   cardHeader: {
-    gap: 12
+    alignItems: "flex-start",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between"
   },
   cardText: {
-    gap: 8
+    flex: 1,
+    gap: 4
   },
   title: {
     color: colors.text,
     fontSize: 16,
     fontWeight: "700"
   },
+  description: {
+    color: colors.muted,
+    fontSize: 13
+  },
   badge: {
     alignSelf: "flex-start",
-    borderRadius: 999,
+    borderRadius: 8,
+    fontSize: 13,
+    fontWeight: "700",
     overflow: "hidden",
     paddingHorizontal: 10,
     paddingVertical: 6
   },
   income: {
-    backgroundColor: "#D7EEE8",
+    backgroundColor: colors.incomeSoft,
     color: colors.income
   },
   expense: {
-    backgroundColor: "#FDECE7",
+    backgroundColor: colors.expenseSoft,
     color: colors.expense
   },
   actions: {

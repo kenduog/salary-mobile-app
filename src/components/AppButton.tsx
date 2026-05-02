@@ -1,15 +1,18 @@
-import { PropsWithChildren } from "react";
-import { Pressable, StyleSheet, Text, ViewStyle } from "react-native";
+import { ComponentProps, PropsWithChildren } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { Pressable, StyleSheet, Text, View, ViewStyle } from "react-native";
 
 import { colors } from "../constants/colors";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
+type IconName = ComponentProps<typeof Ionicons>["name"];
 
 interface AppButtonProps extends PropsWithChildren {
   title: string;
   onPress: () => void;
   variant?: Variant;
   disabled?: boolean;
+  icon?: IconName;
   style?: ViewStyle;
 }
 
@@ -18,6 +21,7 @@ export function AppButton({
   onPress,
   variant = "primary",
   disabled,
+  icon,
   style
 }: AppButtonProps) {
   return (
@@ -33,7 +37,10 @@ export function AppButton({
         style
       ]}
     >
-      <Text style={[styles.text, textStyles[variant]]}>{title}</Text>
+      <View style={styles.content}>
+        {icon ? <Ionicons name={icon} size={17} color={textStyles[variant].color} /> : null}
+        <Text style={[styles.text, textStyles[variant]]}>{title}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -41,11 +48,17 @@ export function AppButton({
 const styles = StyleSheet.create({
   base: {
     alignItems: "center",
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
     justifyContent: "center",
     minHeight: 48,
     paddingHorizontal: 16
+  },
+  content: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center"
   },
   text: {
     fontSize: 15,
@@ -66,7 +79,7 @@ const variantStyles = StyleSheet.create({
   },
   secondary: {
     backgroundColor: colors.surface,
-    borderColor: colors.border
+    borderColor: colors.borderStrong
   },
   danger: {
     backgroundColor: colors.danger,

@@ -42,10 +42,10 @@ export default function DebtPersonDetailScreen() {
 
     try {
       await updateItem(id, values);
-      showSuccess("Da cap nhat nguoi cong no");
+      showSuccess("Đã cập nhật người công nợ");
       router.back();
     } catch (error) {
-      showError(error instanceof Error ? error.message : "Khong the cap nhat nguoi cong no");
+      showError(error instanceof Error ? error.message : "Không thể cập nhật người công nợ");
     }
   });
 
@@ -54,19 +54,19 @@ export default function DebtPersonDetailScreen() {
       return;
     }
 
-    Alert.alert("Xoa nguoi cong no", "Ban co chac muon xoa nguoi nay?", [
-      { text: "Huy", style: "cancel" },
+    Alert.alert("Xóa người công nợ", "Bạn có chắc muốn xóa người này?", [
+      { text: "Hủy", style: "cancel" },
       {
-        text: "Xoa",
+        text: "Xóa",
         style: "destructive",
         onPress: () => {
           void removeItem(id)
             .then(() => {
-              showSuccess("Da xoa nguoi cong no");
+              showSuccess("Đã xóa người công nợ");
               router.back();
             })
             .catch((error) =>
-              showError(error instanceof Error ? error.message : "Khong the xoa nguoi cong no")
+              showError(error instanceof Error ? error.message : "Không thể xóa người công nợ")
             );
         }
       }
@@ -80,7 +80,7 @@ export default function DebtPersonDetailScreen() {
   if (!item) {
     return (
       <View style={styles.emptyWrap}>
-        <Text style={styles.emptyText}>Khong tim thay nguoi cong no can sua.</Text>
+        <Text style={styles.emptyText}>Không tìm thấy người công nợ cần sửa.</Text>
       </View>
     );
   }
@@ -88,8 +88,8 @@ export default function DebtPersonDetailScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <SectionTitle
-        title="Sua nguoi cong no"
-        subtitle="Cap nhat thong tin nguoi duoc gan cho cong no"
+        title="Sửa người công nợ"
+        subtitle="Cập nhật thông tin người được gắn cho công nợ"
       />
 
       <Controller
@@ -97,7 +97,7 @@ export default function DebtPersonDetailScreen() {
         name="name"
         render={({ field }) => (
           <AppInput
-            label="Ten nguoi"
+            label="Tên người"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             value={field.value}
@@ -106,8 +106,13 @@ export default function DebtPersonDetailScreen() {
         )}
       />
 
-      <AppButton title="Cap nhat" onPress={onSubmit} disabled={formState.isSubmitting} />
-      <AppButton title="Xoa nguoi" variant="danger" onPress={onDelete} />
+      <AppButton
+        title="Cập nhật"
+        icon="checkmark-circle-outline"
+        onPress={onSubmit}
+        disabled={formState.isSubmitting}
+      />
+      <AppButton title="Xóa người" icon="trash-outline" variant="danger" onPress={onDelete} />
     </ScrollView>
   );
 }

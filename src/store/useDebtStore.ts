@@ -34,7 +34,7 @@ export const useDebtStore = create<DebtState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tai cong no")
+        error: getApiErrorMessage(error, "Không thể tải công nợ")
       });
     }
   },
@@ -46,7 +46,7 @@ export const useDebtStore = create<DebtState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tao cong no")
+        error: getApiErrorMessage(error, "Không thể tạo công nợ")
       });
       throw error;
     }
@@ -62,7 +62,7 @@ export const useDebtStore = create<DebtState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the cap nhat cong no")
+        error: getApiErrorMessage(error, "Không thể cập nhật công nợ")
       });
       throw error;
     }
@@ -78,7 +78,7 @@ export const useDebtStore = create<DebtState>((set) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the xoa cong no")
+        error: getApiErrorMessage(error, "Không thể xóa công nợ")
       });
       throw error;
     }

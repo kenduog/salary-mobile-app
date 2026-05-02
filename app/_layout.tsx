@@ -30,16 +30,16 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="categories/index" options={{ title: "Loai thu chi" }} />
-        <Stack.Screen name="categories/create" options={{ title: "Them loai thu chi" }} />
-        <Stack.Screen name="categories/[id]" options={{ title: "Sua loai thu chi" }} />
-        <Stack.Screen name="debt-persons/index" options={{ title: "Nguoi cong no" }} />
-        <Stack.Screen name="debt-persons/create" options={{ title: "Them nguoi" }} />
-        <Stack.Screen name="debt-persons/[id]" options={{ title: "Sua nguoi" }} />
-        <Stack.Screen name="transactions/create" options={{ title: "Them giao dich" }} />
-        <Stack.Screen name="transactions/[id]" options={{ title: "Sua giao dich" }} />
-        <Stack.Screen name="debts/create" options={{ title: "Them cong no" }} />
-        <Stack.Screen name="debts/[id]" options={{ title: "Sua cong no" }} />
+        <Stack.Screen name="categories/index" options={{ title: "Danh mục" }} />
+        <Stack.Screen name="categories/create" options={{ title: "Thêm danh mục" }} />
+        <Stack.Screen name="categories/[id]" options={{ title: "Sửa danh mục" }} />
+        <Stack.Screen name="debt-persons/index" options={{ title: "Người công nợ" }} />
+        <Stack.Screen name="debt-persons/create" options={{ title: "Thêm người" }} />
+        <Stack.Screen name="debt-persons/[id]" options={{ title: "Sửa người" }} />
+        <Stack.Screen name="transactions/create" options={{ title: "Thêm giao dịch" }} />
+        <Stack.Screen name="transactions/[id]" options={{ title: "Sửa giao dịch" }} />
+        <Stack.Screen name="debts/create" options={{ title: "Thêm công nợ" }} />
+        <Stack.Screen name="debts/[id]" options={{ title: "Sửa công nợ" }} />
       </Stack>
       <StatusBar style="dark" />
     </ThemeProvider>

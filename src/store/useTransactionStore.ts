@@ -42,7 +42,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tai giao dich")
+        error: getApiErrorMessage(error, "Không thể tải giao dịch")
       });
     }
   },
@@ -54,7 +54,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the tao giao dich")
+        error: getApiErrorMessage(error, "Không thể tạo giao dịch")
       });
       throw error;
     }
@@ -70,7 +70,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the cap nhat giao dich")
+        error: getApiErrorMessage(error, "Không thể cập nhật giao dịch")
       });
       throw error;
     }
@@ -89,7 +89,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     } catch (error) {
       set({
         loading: false,
-        error: getApiErrorMessage(error, "Khong the xoa giao dich")
+        error: getApiErrorMessage(error, "Không thể xóa giao dịch")
       });
       throw error;
     }

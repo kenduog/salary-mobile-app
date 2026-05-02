@@ -6,11 +6,14 @@ import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
+import { DatePickerField } from "@/src/components/DatePickerField";
 import { LoadingView } from "@/src/components/LoadingView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useDebtPersons } from "@/src/hooks/useDebtPersons";
 import { useDebts } from "@/src/hooks/useDebts";
+import { toISODate } from "@/src/utils/date";
+import { debtRoleLabel } from "@/src/utils/labels";
 import { showError, showSuccess } from "@/src/utils/toast";
 import { debtSchema } from "@/src/validations/debt.schema";
 
@@ -40,7 +43,7 @@ export default function DebtDetailScreen() {
         personId: item.personId._id,
         role: item.role,
         amount: String(item.amount),
-        debtDate: item.debtDate?.slice(0, 10),
+        debtDate: toISODate(item.debtDate),
         note: item.note || ""
       });
     }
@@ -59,10 +62,10 @@ export default function DebtDetailScreen() {
         ...values,
         amount: Number(values.amount)
       });
-      showSuccess("Da cap nhat cong no");
+      showSuccess("Đã cập nhật công nợ");
       router.back();
     } catch (error) {
-      showError(error instanceof Error ? error.message : "Khong the cap nhat cong no");
+      showError(error instanceof Error ? error.message : "Không thể cập nhật công nợ");
     }
   });
 
@@ -71,19 +74,19 @@ export default function DebtDetailScreen() {
       return;
     }
 
-    Alert.alert("Xoa cong no", "Ban co chac muon xoa cong no nay?", [
-      { text: "Huy", style: "cancel" },
+    Alert.alert("Xóa công nợ", "Bạn có chắc muốn xóa công nợ này?", [
+      { text: "Hủy", style: "cancel" },
       {
-        text: "Xoa",
+        text: "Xóa",
         style: "destructive",
         onPress: () => {
           void removeItem(id)
             .then(() => {
-              showSuccess("Da xoa cong no");
+              showSuccess("Đã xóa công nợ");
               router.back();
             })
             .catch((error) =>
-              showError(error instanceof Error ? error.message : "Khong the xoa cong no")
+              showError(error instanceof Error ? error.message : "Không thể xóa công nợ")
             );
         }
       }
@@ -97,7 +100,7 @@ export default function DebtDetailScreen() {
   if (!item) {
     return (
       <View style={styles.emptyWrap}>
-        <Text style={styles.emptyText}>Khong tim thay cong no can sua.</Text>
+        <Text style={styles.emptyText}>Không tìm thấy công nợ cần sửa.</Text>
       </View>
     );
   }
@@ -105,21 +108,21 @@ export default function DebtDetailScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <SectionTitle
-        title="Sua cong no"
-        subtitle="Cap nhat vai tro, nguoi, ngay va so tien cong no"
+        title="Sửa công nợ"
+        subtitle="Cập nhật vai trò, người, ngày và số tiền công nợ"
       />
 
       <View style={styles.optionWrap}>
-        <Text style={styles.label}>Vai tro</Text>
+        <Text style={styles.label}>Vai trò</Text>
         <View style={styles.optionRow}>
           <AppButton
-            title="Debtor"
+            title={debtRoleLabel.debtor}
             variant={selectedRole === "debtor" ? "primary" : "secondary"}
             onPress={() => setValue("role", "debtor")}
             style={styles.optionButton}
           />
           <AppButton
-            title="Creditor"
+            title={debtRoleLabel.creditor}
             variant={selectedRole === "creditor" ? "primary" : "secondary"}
             onPress={() => setValue("role", "creditor")}
             style={styles.optionButton}
@@ -128,7 +131,7 @@ export default function DebtDetailScreen() {
       </View>
 
       <View style={styles.optionWrap}>
-        <Text style={styles.label}>Nguoi cong no</Text>
+        <Text style={styles.label}>Người công nợ</Text>
         {formState.errors.personId?.message ? (
           <Text style={styles.error}>{formState.errors.personId.message as string}</Text>
         ) : null}
@@ -148,12 +151,10 @@ export default function DebtDetailScreen() {
         control={control}
         name="debtDate"
         render={({ field }) => (
-          <AppInput
-            label="Ngay"
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
+          <DatePickerField
+            label="Ngày"
             value={field.value}
-            placeholder="YYYY-MM-DD"
+            onChange={field.onChange}
             error={formState.errors.debtDate?.message as string | undefined}
           />
         )}
@@ -164,7 +165,7 @@ export default function DebtDetailScreen() {
         name="amount"
         render={({ field }) => (
           <AppInput
-            label="So tien"
+            label="Số tiền"
             keyboardType="numeric"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
@@ -179,7 +180,7 @@ export default function DebtDetailScreen() {
         name="note"
         render={({ field }) => (
           <AppInput
-            label="Ghi chu"
+            label="Ghi chú"
             multiline
             onBlur={field.onBlur}
             onChangeText={field.onChange}
@@ -188,8 +189,13 @@ export default function DebtDetailScreen() {
         )}
       />
 
-      <AppButton title="Cap nhat" onPress={onSubmit} disabled={formState.isSubmitting} />
-      <AppButton title="Xoa cong no" variant="danger" onPress={onDelete} />
+      <AppButton
+        title="Cập nhật"
+        icon="checkmark-circle-outline"
+        onPress={onSubmit}
+        disabled={formState.isSubmitting}
+      />
+      <AppButton title="Xóa công nợ" icon="trash-outline" variant="danger" onPress={onDelete} />
     </ScrollView>
   );
 }
