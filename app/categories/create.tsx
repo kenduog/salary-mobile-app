@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
+import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useCategories } from "@/src/hooks/useCategories";
@@ -35,7 +36,7 @@ export default function CreateCategoryScreen() {
   });
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
       <SectionTitle title="Thêm danh mục" subtitle="Tạo danh mục tùy chỉnh cho giao dịch" />
 
       <Controller
@@ -79,7 +80,7 @@ export default function CreateCategoryScreen() {
         onPress={onSubmit}
         disabled={formState.isSubmitting}
       />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

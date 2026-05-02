@@ -10,11 +10,10 @@ import { MoneyText } from "./MoneyText";
 
 interface TransactionItemProps {
   item: Transaction;
-  onEdit: () => void;
-  onDelete: () => void;
+  onDetail: () => void;
 }
 
-export function TransactionItem({ item, onEdit, onDelete }: TransactionItemProps) {
+export function TransactionItem({ item, onDetail }: TransactionItemProps) {
   const variant = item.categoryId.type === "income" ? "income" : "expense";
 
   return (
@@ -30,8 +29,13 @@ export function TransactionItem({ item, onEdit, onDelete }: TransactionItemProps
       </View>
       <Text style={styles.note}>{item.note || "Không có ghi chú"}</Text>
       <View style={styles.actions}>
-        <AppButton title="Sửa" icon="create-outline" variant="secondary" onPress={onEdit} style={styles.actionButton} />
-        <AppButton title="Xóa" icon="trash-outline" variant="danger" onPress={onDelete} style={styles.actionButton} />
+        <AppButton
+          title="Chi tiết"
+          icon="reader-outline"
+          variant="secondary"
+          onPress={onDetail}
+          style={styles.actionButton}
+        />
       </View>
     </AppCard>
   );
@@ -52,7 +56,7 @@ const styles = StyleSheet.create({
     paddingRight: 12
   },
   category: {
-    color: "#111827",
+    color: colors.text,
     fontSize: 16,
     fontWeight: "700"
   },

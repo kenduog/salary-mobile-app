@@ -1,7 +1,8 @@
-import { forwardRef, useEffect, useState } from "react";
-import { StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
+import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import { findNodeHandle, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 
 import { colors } from "../constants/colors";
+import { useKeyboardAwareInput } from "./KeyboardAwareScrollView";
 
 interface AppInputProps extends TextInputProps {
   label: string;
@@ -9,10 +10,28 @@ interface AppInputProps extends TextInputProps {
 }
 
 export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
-  { label, error, style, value, onChangeText, ...props },
+  { label, error, style, value, onChangeText, onFocus, autoCapitalize, multiline, ...props },
   ref
 ) {
+  const inputRef = useRef<TextInput | null>(null);
+  const scrollToInput = useKeyboardAwareInput();
   const [innerValue, setInnerValue] = useState(String(value ?? ""));
+
+  const setInputRef = useCallback(
+    (node: TextInput | null) => {
+      inputRef.current = node;
+
+      if (typeof ref === "function") {
+        ref(node);
+        return;
+      }
+
+      if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref]
+  );
 
   useEffect(() => {
     const nextValue = String(value ?? "");
@@ -26,18 +45,25 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
     onChangeText?.(text);
   };
 
+  const handleFocus: NonNullable<TextInputProps["onFocus"]> = (event) => {
+    onFocus?.(event);
+    scrollToInput(findNodeHandle(inputRef.current));
+  };
+
   return (
     <View style={styles.wrapper}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        ref={ref}
-        autoCapitalize={props.autoCapitalize ?? "sentences"}
+        {...props}
+        ref={setInputRef}
+        autoCapitalize={autoCapitalize ?? "sentences"}
+        multiline={multiline}
+        onFocus={handleFocus}
         placeholderTextColor={colors.muted}
-        textAlignVertical={props.multiline ? "top" : "center"}
+        textAlignVertical={multiline ? "top" : "center"}
         value={innerValue}
         onChangeText={handleChangeText}
-        style={[styles.input, props.multiline && styles.multiline, style]}
-        {...props}
+        style={[styles.input, multiline && styles.multiline, style]}
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>

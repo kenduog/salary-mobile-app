@@ -2,11 +2,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
 import { DatePickerField } from "@/src/components/DatePickerField";
+import { DebtPersonSelect } from "@/src/components/DebtPersonSelect";
+import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { LoadingView } from "@/src/components/LoadingView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
@@ -49,7 +51,6 @@ export default function DebtDetailScreen() {
     }
   }, [item, reset]);
 
-  const selectedPerson = watch("personId");
   const selectedRole = watch("role");
 
   const onSubmit = handleSubmit(async (values) => {
@@ -106,7 +107,7 @@ export default function DebtDetailScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
       <SectionTitle
         title="Sửa công nợ"
         subtitle="Cập nhật vai trò, người, ngày và số tiền công nợ"
@@ -130,22 +131,12 @@ export default function DebtDetailScreen() {
         </View>
       </View>
 
-      <View style={styles.optionWrap}>
-        <Text style={styles.label}>Người công nợ</Text>
-        {formState.errors.personId?.message ? (
-          <Text style={styles.error}>{formState.errors.personId.message as string}</Text>
-        ) : null}
-        <View style={styles.optionList}>
-          {personItems.map((person) => (
-            <AppButton
-              key={person._id}
-              title={person.name}
-              variant={selectedPerson === person._id ? "primary" : "secondary"}
-              onPress={() => setValue("personId", person._id)}
-            />
-          ))}
-        </View>
-      </View>
+      <DebtPersonSelect
+        value={watch("personId")}
+        persons={personItems}
+        error={formState.errors.personId?.message as string | undefined}
+        onChange={(personId) => setValue("personId", personId, { shouldValidate: true })}
+      />
 
       <Controller
         control={control}
@@ -196,7 +187,7 @@ export default function DebtDetailScreen() {
         disabled={formState.isSubmitting}
       />
       <AppButton title="Xóa công nợ" icon="trash-outline" variant="danger" onPress={onDelete} />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
@@ -216,17 +207,10 @@ const styles = StyleSheet.create({
   optionButton: {
     flex: 1
   },
-  optionList: {
-    gap: 10
-  },
   label: {
     color: colors.text,
     fontSize: 14,
     fontWeight: "600"
-  },
-  error: {
-    color: colors.danger,
-    fontSize: 13
   },
   emptyWrap: {
     alignItems: "center",

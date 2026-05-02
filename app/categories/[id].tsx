@@ -2,10 +2,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
+import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { LoadingView } from "@/src/components/LoadingView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
@@ -91,7 +92,7 @@ export default function CategoryDetailScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
       <SectionTitle title="Sửa danh mục" subtitle="Cập nhật tên và loại danh mục tùy chỉnh" />
 
       <Controller
@@ -135,7 +136,7 @@ export default function CategoryDetailScreen() {
         disabled={formState.isSubmitting}
       />
       <AppButton title="Xóa danh mục" icon="trash-outline" variant="danger" onPress={onDelete} />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

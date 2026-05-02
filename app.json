@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "finance-mobile",
+    "name": "Quản lý thu chi",
     "slug": "finance-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/Icon-app.png",
     "scheme": "financemobile",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -13,13 +13,12 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#08A889",
+        "foregroundImage": "./assets/images/Icon-app.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize",
       "package": "com.kenduong0803.financemobile"
     },
     "web": {
@@ -46,10 +45,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "89758f54-4f13-4ff7-9dc6-315b0fe98fd9"
-      }
+      "router": {}
     }
   }
 }

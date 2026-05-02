@@ -10,7 +10,13 @@ interface MoneyTextProps extends TextProps {
 
 export function MoneyText({ value, variant = "neutral", style, ...props }: MoneyTextProps) {
   return (
-    <Text style={[styles.base, toneStyles[variant], style]} {...props}>
+    <Text
+      adjustsFontSizeToFit
+      minimumFontScale={0.7}
+      numberOfLines={1}
+      style={[styles.base, toneStyles[variant], style]}
+      {...props}
+    >
       {formatMoney(value)} đ
     </Text>
   );

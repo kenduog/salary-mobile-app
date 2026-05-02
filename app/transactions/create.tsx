@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
 import { CategorySelect } from "@/src/components/CategorySelect";
 import { DatePickerField } from "@/src/components/DatePickerField";
+import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { useCategories } from "@/src/hooks/useCategories";
 import { useTransactions } from "@/src/hooks/useTransactions";
@@ -46,7 +47,7 @@ export default function CreateTransactionScreen() {
   });
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
       <SectionTitle title="Thêm giao dịch" subtitle="Nhập khoản thu chi mới cho tháng hiện tại" />
 
       <Controller
@@ -107,7 +108,7 @@ export default function CreateTransactionScreen() {
         onPress={onSubmit}
         disabled={formState.isSubmitting}
       />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

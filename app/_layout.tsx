@@ -37,7 +37,8 @@ export default function RootLayout() {
         <Stack.Screen name="debt-persons/create" options={{ title: "Thêm người" }} />
         <Stack.Screen name="debt-persons/[id]" options={{ title: "Sửa người" }} />
         <Stack.Screen name="transactions/create" options={{ title: "Thêm giao dịch" }} />
-        <Stack.Screen name="transactions/[id]" options={{ title: "Sửa giao dịch" }} />
+        <Stack.Screen name="transactions/[id]" options={{ title: "Chi tiết giao dịch" }} />
+        <Stack.Screen name="transactions/[id]/edit" options={{ title: "Sửa giao dịch" }} />
         <Stack.Screen name="debts/create" options={{ title: "Thêm công nợ" }} />
         <Stack.Screen name="debts/[id]" options={{ title: "Sửa công nợ" }} />
       </Stack>

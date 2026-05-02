@@ -2,10 +2,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
+import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { LoadingView } from "@/src/components/LoadingView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
@@ -86,7 +87,7 @@ export default function DebtPersonDetailScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
       <SectionTitle
         title="Sửa người công nợ"
         subtitle="Cập nhật thông tin người được gắn cho công nợ"
@@ -113,7 +114,7 @@ export default function DebtPersonDetailScreen() {
         disabled={formState.isSubmitting}
       />
       <AppButton title="Xóa người" icon="trash-outline" variant="danger" onPress={onDelete} />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

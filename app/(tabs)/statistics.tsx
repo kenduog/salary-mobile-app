@@ -12,8 +12,8 @@ import {
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppCard } from "@/src/components/AppCard";
-import { MoneyText } from "@/src/components/MoneyText";
 import { SectionTitle } from "@/src/components/SectionTitle";
+import { SummaryCard } from "@/src/components/SummaryCard";
 import { fetchTransactions } from "@/src/api/transactions";
 import { colors } from "@/src/constants/colors";
 import { Transaction } from "@/src/types";
@@ -90,12 +90,8 @@ export default function StatisticsScreen() {
   const totals = useMemo(() => {
     const income = points.reduce((sum, point) => sum + point.income, 0);
     const expense = points.reduce((sum, point) => sum + point.expense, 0);
-    const activePoints = points.filter((point) => point.income > 0 || point.expense > 0);
-    const averageNet = activePoints.length
-      ? activePoints.reduce((sum, point) => sum + point.net, 0) / activePoints.length
-      : 0;
 
-    return { income, expense, averageNet };
+    return { income, expense, balance: income - expense };
   }, [points]);
 
   const title = mode === "year" ? `Năm ${year}` : `T${month} năm ${year}`;
@@ -157,10 +153,10 @@ export default function StatisticsScreen() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.summaryGrid}>
-        <SmallMetric title="Tổng thu" value={totals.income} tone="income" />
-        <SmallMetric title="Tổng chi" value={totals.expense} tone="expense" />
-        <SmallMetric title="TB thu - chi" value={totals.averageNet} tone="neutral" />
+        <SummaryCard title="Tổng thu" value={totals.income} variant="income" />
+        <SummaryCard title="Tổng chi" value={totals.expense} variant="expense" />
       </View>
+      <SummaryCard title="Cân đối" value={totals.balance} />
 
       <AppCard style={styles.chartCard}>
         <View style={styles.chartHeader}>
@@ -257,23 +253,6 @@ function shiftMonth(
 
     return nextMonth;
   });
-}
-
-function SmallMetric({
-  title,
-  value,
-  tone
-}: {
-  title: string;
-  value: number;
-  tone: "income" | "expense" | "neutral";
-}) {
-  return (
-    <AppCard style={styles.metricCard}>
-      <Text style={styles.metricTitle}>{title}</Text>
-      <MoneyText value={value} variant={tone} style={styles.metricValue} />
-    </AppCard>
-  );
 }
 
 function LegendDot({ color, label }: { color: string; label: string }) {
@@ -464,22 +443,7 @@ const styles = StyleSheet.create({
   },
   summaryGrid: {
     flexDirection: "row",
-    gap: 10
-  },
-  metricCard: {
-    flex: 1,
-    gap: 10,
-    minHeight: 94,
-    padding: 12
-  },
-  metricTitle: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: "800",
-    textTransform: "uppercase"
-  },
-  metricValue: {
-    fontSize: 17
+    gap: 16
   },
   chartCard: {
     gap: 14

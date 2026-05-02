@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
+import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { useDebtPersons } from "@/src/hooks/useDebtPersons";
 import { showError, showSuccess } from "@/src/utils/toast";
@@ -30,7 +31,7 @@ export default function CreateDebtPersonScreen() {
   });
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
       <SectionTitle title="Thêm người công nợ" subtitle="Tạo người mới để gắn vào phiếu công nợ" />
 
       <Controller
@@ -54,7 +55,7 @@ export default function CreateDebtPersonScreen() {
         onPress={onSubmit}
         disabled={formState.isSubmitting}
       />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
