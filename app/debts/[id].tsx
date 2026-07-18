@@ -10,6 +10,7 @@ import { DatePickerField } from "@/src/components/DatePickerField";
 import { DebtPersonSelect } from "@/src/components/DebtPersonSelect";
 import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { LoadingView } from "@/src/components/LoadingView";
+import { MoneyInput } from "@/src/components/MoneyInput";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useDebtPersons } from "@/src/hooks/useDebtPersons";
@@ -155,9 +156,8 @@ export default function DebtDetailScreen() {
         control={control}
         name="amount"
         render={({ field }) => (
-          <AppInput
+          <MoneyInput
             label="Số tiền"
-            keyboardType="numeric"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             value={String(field.value ?? "")}

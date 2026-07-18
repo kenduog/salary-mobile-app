@@ -2,7 +2,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { DimensionValue, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { AppButton } from "@/src/components/AppButton";
 import { AppCard } from "@/src/components/AppCard";
+import { BalanceAdjustDialog } from "@/src/components/BalanceAdjustDialog";
 import { FilterMonthYear } from "@/src/components/FilterMonthYear";
 import { LoadingView } from "@/src/components/LoadingView";
 import { MoneyText } from "@/src/components/MoneyText";
@@ -11,12 +13,36 @@ import { colors } from "@/src/constants/colors";
 import { useDashboard } from "@/src/hooks/useDashboard";
 import { useTransactions } from "@/src/hooks/useTransactions";
 import { getCurrentMonthYear } from "@/src/utils/date";
+import { showError, showSuccess } from "@/src/utils/toast";
 
 export default function DashboardScreen() {
   const [filter, setFilter] = useState(getCurrentMonthYear());
-  const { data, loading, error } = useDashboard(filter.month, filter.year);
-  const { data: transactions } = useTransactions(filter.month, filter.year);
+  const [adjustVisible, setAdjustVisible] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
+  const { data, loading, error, adjust } = useDashboard(filter.month, filter.year);
+  const { data: transactions, fetchData: refetchTransactions } = useTransactions(
+    filter.month,
+    filter.year
+  );
   const transactionItems = Array.isArray(transactions) ? transactions : [];
+
+  const handleAdjust = (target: number) => {
+    setAdjusting(true);
+    void adjust(target)
+      .then((result) => {
+        setAdjustVisible(false);
+        void refetchTransactions(filter.year, filter.month);
+        showSuccess(
+          result.adjustment === 0
+            ? "Số dư đã khớp, không cần điều chỉnh"
+            : "Đã cân bằng số dư"
+        );
+      })
+      .catch((adjustError) =>
+        showError(adjustError instanceof Error ? adjustError.message : "Không thể cân bằng số dư")
+      )
+      .finally(() => setAdjusting(false));
+  };
 
   const chartIncome =
     data?.totalIncome ??
@@ -49,14 +75,24 @@ export default function DashboardScreen() {
       <AppCard style={styles.balanceCard}>
         <View style={styles.balanceHeader}>
           <View>
-            <Text style={styles.cardLabel}>Cân đối tháng</Text>
-            <Text style={styles.cardHint}>Thu nhập trừ chi tiêu</Text>
+            <Text style={styles.cardLabel}>Số dư hiện tại</Text>
+            <Text style={styles.cardHint}>Số dư đầu kỳ cộng dồn thu chi</Text>
           </View>
           <View style={styles.balanceIcon}>
             <Ionicons name="wallet-outline" size={20} color={colors.primary} />
           </View>
         </View>
-        <MoneyText value={data?.balance ?? 0} style={styles.balanceValue} />
+        <MoneyText value={data?.cumulativeBalance ?? 0} style={styles.balanceValue} />
+        <View style={styles.balanceBreakdown}>
+          <BalanceLine title="Số dư đầu kỳ" value={data?.openingBalance ?? 0} />
+          <BalanceLine title="Cân đối tháng" value={data?.balance ?? 0} />
+        </View>
+        <AppButton
+          title="Cân bằng số dư"
+          icon="sync-outline"
+          variant="secondary"
+          onPress={() => setAdjustVisible(true)}
+        />
       </AppCard>
 
       <View style={styles.grid}>
@@ -101,6 +137,14 @@ export default function DashboardScreen() {
         <DebtLine title="Bạn nợ người khác" value={data?.totalYouOweOthers ?? 0} tone="expense" />
         <DebtLine title="Chênh lệch công nợ" value={data?.debtNet ?? 0} tone="neutral" />
       </AppCard>
+
+      <BalanceAdjustDialog
+        visible={adjustVisible}
+        currentBalance={data?.cumulativeBalance ?? 0}
+        submitting={adjusting}
+        onConfirm={handleAdjust}
+        onClose={() => setAdjustVisible(false)}
+      />
     </ScrollView>
   );
 }
@@ -149,6 +193,20 @@ function ChartRow({ label, value, color, softColor, percent }: ChartRowProps) {
       <View style={[styles.track, { backgroundColor: softColor }]}>
         <View style={[styles.bar, { backgroundColor: color, width }]} />
       </View>
+    </View>
+  );
+}
+
+interface BalanceLineProps {
+  title: string;
+  value: number;
+}
+
+function BalanceLine({ title, value }: BalanceLineProps) {
+  return (
+    <View style={styles.balanceLine}>
+      <Text style={styles.balanceLineTitle}>{title}</Text>
+      <MoneyText value={value} style={styles.balanceLineValue} />
     </View>
   );
 }
@@ -208,6 +266,26 @@ const styles = StyleSheet.create({
   },
   balanceValue: {
     fontSize: 32
+  },
+  balanceBreakdown: {
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    gap: 10,
+    paddingTop: 14
+  },
+  balanceLine: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between"
+  },
+  balanceLineTitle: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: "700"
+  },
+  balanceLineValue: {
+    fontSize: 16
   },
   grid: {
     flexDirection: "row",

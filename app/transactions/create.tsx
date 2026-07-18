@@ -6,6 +6,7 @@ import { StyleSheet } from "react-native";
 import { AppButton } from "@/src/components/AppButton";
 import { AppInput } from "@/src/components/AppInput";
 import { CategorySelect } from "@/src/components/CategorySelect";
+import { MoneyInput } from "@/src/components/MoneyInput";
 import { DatePickerField } from "@/src/components/DatePickerField";
 import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { SectionTitle } from "@/src/components/SectionTitle";
@@ -67,9 +68,8 @@ export default function CreateTransactionScreen() {
         control={control}
         name="amount"
         render={({ field }) => (
-          <AppInput
+          <MoneyInput
             label="Số tiền"
-            keyboardType="numeric"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             value={String(field.value ?? "")}

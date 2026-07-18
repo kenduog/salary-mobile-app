@@ -9,6 +9,7 @@ export function useDashboard(month: number, year: number) {
   const loading = useDashboardStore((state) => state.loading);
   const error = useDashboardStore((state) => state.error);
   const fetchData = useDashboardStore((state) => state.fetchData);
+  const adjust = useDashboardStore((state) => state.adjust);
 
   useEffect(() => {
     if (isFocused) {
@@ -16,5 +17,5 @@ export function useDashboard(month: number, year: number) {
     }
   }, [fetchData, isFocused, month, year]);
 
-  return { data, loading, error, fetchData };
+  return { data, loading, error, fetchData, adjust };
 }

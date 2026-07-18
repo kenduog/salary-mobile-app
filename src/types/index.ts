@@ -21,6 +21,8 @@ export interface Debt {
   personId: DebtPerson;
   role: DebtRole;
   amount: number;
+  paidAmount?: number;
+  remaining?: number;
   note?: string;
   debtDate: string;
   createdAt?: string;
@@ -41,7 +43,16 @@ export interface DashboardSummary {
   totalIncome: number;
   totalExpense: number;
   balance: number;
+  openingBalance: number;
+  cumulativeBalance: number;
   totalPeopleOweYou: number;
   totalYouOweOthers: number;
   debtNet: number;
+}
+
+export interface BalanceAdjustResult {
+  adjustment: number;
+  previousBalance: number;
+  newBalance: number;
+  transaction: Transaction | null;
 }

@@ -12,9 +12,16 @@ interface DebtItemProps {
   item: Debt;
   onEdit: () => void;
   onDelete: () => void;
+  onRepay: () => void;
 }
 
-export function DebtItem({ item, onEdit, onDelete }: DebtItemProps) {
+export function DebtItem({ item, onEdit, onDelete, onRepay }: DebtItemProps) {
+  const paidAmount = item.paidAmount || 0;
+  const remaining =
+    typeof item.remaining === "number" ? item.remaining : Math.max(item.amount - paidAmount, 0);
+  const isSettled = remaining <= 0;
+  const tone = item.role === "debtor" ? "income" : "expense";
+
   return (
     <AppCard style={styles.card}>
       <View style={styles.header}>
@@ -22,15 +29,28 @@ export function DebtItem({ item, onEdit, onDelete }: DebtItemProps) {
           <Text style={styles.person}>{item.personId.name}</Text>
           <Text style={styles.role}>{debtRoleLabel[item.role]}</Text>
         </View>
-        <MoneyText
-          value={item.amount}
-          variant={item.role === "debtor" ? "income" : "expense"}
-          style={styles.amount}
-        />
+        <MoneyText value={item.amount} variant={tone} style={styles.amount} />
       </View>
       <Text style={styles.meta}>{formatDateVN(item.debtDate)}</Text>
+      {paidAmount > 0 ? (
+        <View style={styles.remainingRow}>
+          <Text style={styles.remainingLabel}>{isSettled ? "Đã trả xong" : "Còn lại"}</Text>
+          {isSettled ? null : (
+            <MoneyText value={remaining} variant={tone} style={styles.remainingValue} />
+          )}
+        </View>
+      ) : null}
       <Text style={styles.note}>{item.note || "Không có ghi chú"}</Text>
       <View style={styles.actions}>
+        {isSettled ? null : (
+          <AppButton
+            title="Trả nợ"
+            icon="cash-outline"
+            variant="primary"
+            onPress={onRepay}
+            style={styles.actionButton}
+          />
+        )}
         <AppButton title="Sửa" icon="create-outline" variant="secondary" onPress={onEdit} style={styles.actionButton} />
         <AppButton title="Xóa" icon="trash-outline" variant="danger" onPress={onDelete} style={styles.actionButton} />
       </View>
@@ -68,15 +88,31 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13
   },
+  remainingRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "space-between"
+  },
+  remainingLabel: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  remainingValue: {
+    fontSize: 15
+  },
   note: {
     color: colors.muted,
     fontSize: 14
   },
   actions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12
   },
   actionButton: {
-    flex: 1
+    flexBasis: "30%",
+    flexGrow: 1
   }
 });

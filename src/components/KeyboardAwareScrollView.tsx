@@ -6,6 +6,7 @@ import {
   ScrollViewProps,
   StyleSheet
 } from "react-native";
+import { useHeaderHeight } from "@react-navigation/elements";
 
 const KeyboardAwareInputContext = createContext<(target: number | null) => void>(() => {});
 
@@ -17,10 +18,11 @@ interface KeyboardAwareScrollViewProps extends ScrollViewProps {
 export function KeyboardAwareScrollView({
   children,
   contentContainerStyle,
-  keyboardVerticalOffset = 88,
+  keyboardVerticalOffset,
   ...props
 }: KeyboardAwareScrollViewProps) {
   const scrollRef = useRef<ScrollView>(null);
+  const headerHeight = useHeaderHeight();
 
   const scrollToInput = useCallback((target: number | null) => {
     if (!target) {
@@ -29,7 +31,7 @@ export function KeyboardAwareScrollView({
 
     const scroll = () => {
       const responder = scrollRef.current?.getScrollResponder?.();
-      responder?.scrollResponderScrollNativeHandleToKeyboard?.(target, 96, true);
+      responder?.scrollResponderScrollNativeHandleToKeyboard?.(target, 120, true);
     };
 
     requestAnimationFrame(scroll);
@@ -38,15 +40,15 @@ export function KeyboardAwareScrollView({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={keyboardVerticalOffset}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={keyboardVerticalOffset ?? headerHeight}
       style={styles.flex}
     >
       <KeyboardAwareInputContext.Provider value={scrollToInput}>
         <ScrollView
           ref={scrollRef}
           automaticallyAdjustKeyboardInsets
-          contentContainerStyle={contentContainerStyle}
+          contentContainerStyle={[styles.contentPadding, contentContainerStyle]}
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -66,5 +68,8 @@ export function useKeyboardAwareInput() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1
+  },
+  contentPadding: {
+    paddingBottom: 120
   }
 });

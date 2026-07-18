@@ -1,5 +1,5 @@
 import { api, getApiArray, getApiObject } from "./client";
-import { Debt, DebtRole } from "../types";
+import { Debt, DebtRole, Transaction } from "../types";
 
 export async function fetchDebts() {
   const response = await api.get<Debt[]>("/debts");
@@ -34,4 +34,17 @@ export async function updateDebt(
 export async function deleteDebt(id: string) {
   const response = await api.delete(`/debts/${id}`);
   return response.data;
+}
+
+export interface RepayDebtResult {
+  debt: Debt;
+  transaction: Transaction;
+}
+
+export async function repayDebt(
+  id: string,
+  payload: { amount: number; date?: string }
+) {
+  const response = await api.post<RepayDebtResult>(`/debts/${id}/repay`, payload);
+  return getApiObject<RepayDebtResult>(response.data, ["result"]);
 }

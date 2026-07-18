@@ -12,6 +12,7 @@ export function useDebts() {
   const createItem = useDebtStore((state) => state.createItem);
   const updateItem = useDebtStore((state) => state.updateItem);
   const removeItem = useDebtStore((state) => state.removeItem);
+  const repayItem = useDebtStore((state) => state.repayItem);
 
   useEffect(() => {
     if (isFocused) {
@@ -19,5 +20,5 @@ export function useDebts() {
     }
   }, [fetchData, isFocused]);
 
-  return { data, loading, error, fetchData, createItem, updateItem, removeItem };
+  return { data, loading, error, fetchData, createItem, updateItem, removeItem, repayItem };
 }

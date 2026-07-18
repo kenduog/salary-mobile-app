@@ -10,6 +10,7 @@ import { CategorySelect } from "@/src/components/CategorySelect";
 import { DatePickerField } from "@/src/components/DatePickerField";
 import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
 import { LoadingView } from "@/src/components/LoadingView";
+import { MoneyInput } from "@/src/components/MoneyInput";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { colors } from "@/src/constants/colors";
 import { useCategories } from "@/src/hooks/useCategories";
@@ -133,9 +134,8 @@ export default function TransactionEditScreen() {
         control={control}
         name="amount"
         render={({ field }) => (
-          <AppInput
+          <MoneyInput
             label="Số tiền"
-            keyboardType="numeric"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             value={String(field.value ?? "")}

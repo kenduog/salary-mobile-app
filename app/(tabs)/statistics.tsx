@@ -1,24 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View
-} from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "@/src/components/AppButton";
 import { AppCard } from "@/src/components/AppCard";
+import { CategoryBreakdown } from "@/src/components/CategoryBreakdown";
+import { GroupedBarChart } from "@/src/components/GroupedBarChart";
+import { MoneyText } from "@/src/components/MoneyText";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { SummaryCard } from "@/src/components/SummaryCard";
 import { fetchTransactions } from "@/src/api/transactions";
 import { colors } from "@/src/constants/colors";
 import { Transaction } from "@/src/types";
 import { getCurrentMonthYear, getDaysInMonth, toISODate } from "@/src/utils/date";
-import { formatMoney } from "@/src/utils/money";
 
 type FilterMode = "year" | "month";
 
@@ -30,13 +25,6 @@ interface StatPoint {
   net: number;
 }
 
-interface Series {
-  key: string;
-  label: string;
-  color: string;
-  values: number[];
-}
-
 const months = Array.from({ length: 12 }, (_, index) => index + 1);
 
 export default function StatisticsScreen() {
@@ -46,8 +34,11 @@ export default function StatisticsScreen() {
   const [year, setYear] = useState(current.year);
   const [month, setMonth] = useState(current.month);
   const [points, setPoints] = useState<StatPoint[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [breakdownType, setBreakdownType] = useState<"expense" | "income">("expense");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isFocused) {
@@ -61,13 +52,15 @@ export default function StatisticsScreen() {
         setLoading(true);
         setError(null);
 
-        const nextPoints =
+        const result =
           mode === "year"
             ? await buildYearPoints(year)
             : await buildMonthPoints(year, month);
 
         if (!cancelled) {
-          setPoints(nextPoints);
+          setPoints(result.points);
+          setTransactions(result.transactions);
+          setSelectedKey(pickDefaultKey(result.points));
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -94,6 +87,8 @@ export default function StatisticsScreen() {
     return { income, expense, balance: income - expense };
   }, [points]);
 
+  const selectedPoint = points.find((point) => point.key === selectedKey) ?? null;
+
   const title = mode === "year" ? `Năm ${year}` : `T${month} năm ${year}`;
 
   return (
@@ -102,7 +97,7 @@ export default function StatisticsScreen() {
         <View style={styles.pageIcon}>
           <Ionicons name="analytics-outline" size={22} color={colors.primary} />
         </View>
-        <SectionTitle title="Thống kê" subtitle="Biểu đồ đường thu chi và chênh lệch trung bình" />
+        <SectionTitle title="Thống kê" subtitle="So sánh thu chi theo thời gian và danh mục" />
       </View>
 
       <AppCard style={styles.filterCard}>
@@ -134,7 +129,7 @@ export default function StatisticsScreen() {
           <View style={styles.periodTextWrap}>
             <Text style={styles.periodTitle}>{title}</Text>
             <Text style={styles.periodSubtitle}>
-              {mode === "year" ? "Hiển thị 12 tháng" : `${getDaysInMonth(year, month)} ngày`}
+              {mode === "year" ? "12 tháng trong năm" : `${getDaysInMonth(year, month)} ngày`}
             </Text>
           </View>
           <AppButton
@@ -147,7 +142,6 @@ export default function StatisticsScreen() {
             style={styles.periodButton}
           />
         </View>
-
       </AppCard>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -161,28 +155,89 @@ export default function StatisticsScreen() {
       <AppCard style={styles.chartCard}>
         <View style={styles.chartHeader}>
           <View>
-            <Text style={styles.chartTitle}>Biểu đồ đường</Text>
+            <Text style={styles.chartTitle}>Biểu đồ thu chi</Text>
             <Text style={styles.chartSubtitle}>
-              {mode === "year" ? "Theo từng tháng trong năm" : "Theo từng ngày trong tháng"}
+              {mode === "year" ? "Theo từng tháng trong năm" : "Theo tuần trong tháng"}
             </Text>
           </View>
           {loading ? <ActivityIndicator color={colors.primary} /> : null}
         </View>
-        <LineChart points={points} />
+
+        {selectedPoint ? (
+          <View style={styles.detailBox}>
+            <Text style={styles.detailLabel}>{selectedPoint.label}</Text>
+            <View style={styles.detailRow}>
+              <View style={styles.detailItem}>
+                <Text style={styles.detailItemLabel}>Thu</Text>
+                <MoneyText value={selectedPoint.income} variant="income" style={styles.detailValue} />
+              </View>
+              <View style={styles.detailItem}>
+                <Text style={styles.detailItemLabel}>Chi</Text>
+                <MoneyText value={selectedPoint.expense} variant="expense" style={styles.detailValue} />
+              </View>
+              <View style={styles.detailItem}>
+                <Text style={styles.detailItemLabel}>Chênh lệch</Text>
+                <MoneyText value={selectedPoint.net} style={styles.detailValue} />
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        <GroupedBarChart
+          data={points}
+          selectedKey={selectedKey ?? undefined}
+          onSelect={setSelectedKey}
+        />
+
         <View style={styles.legendRow}>
           <LegendDot color={colors.income} label="Thu" />
           <LegendDot color={colors.expense} label="Chi" />
-          <LegendDot color={colors.primary} label="Thu - chi" />
         </View>
+      </AppCard>
+
+      <AppCard style={styles.chartCard}>
+        <View style={styles.chartHeader}>
+          <View>
+            <Text style={styles.chartTitle}>
+              {breakdownType === "expense" ? "Chi tiêu theo danh mục" : "Thu nhập theo danh mục"}
+            </Text>
+            <Text style={styles.chartSubtitle}>Danh mục nào nhiều nhất trong kỳ</Text>
+          </View>
+        </View>
+        <View style={styles.segmentRow}>
+          <AppButton
+            title="Khoản chi"
+            variant={breakdownType === "expense" ? "primary" : "secondary"}
+            onPress={() => setBreakdownType("expense")}
+            style={styles.segmentButton}
+          />
+          <AppButton
+            title="Khoản thu"
+            variant={breakdownType === "income" ? "primary" : "secondary"}
+            onPress={() => setBreakdownType("income")}
+            style={styles.segmentButton}
+          />
+        </View>
+        <CategoryBreakdown transactions={transactions} type={breakdownType} />
       </AppCard>
     </ScrollView>
   );
 }
 
-async function buildYearPoints(year: number) {
+interface StatResult {
+  points: StatPoint[];
+  transactions: Transaction[];
+}
+
+function pickDefaultKey(points: StatPoint[]) {
+  const withData = [...points].reverse().find((point) => point.income > 0 || point.expense > 0);
+  return withData?.key ?? points[points.length - 1]?.key ?? null;
+}
+
+async function buildYearPoints(year: number): Promise<StatResult> {
   const results = await Promise.all(months.map((month) => fetchTransactions(year, month)));
 
-  return results.map((transactions, index) => {
+  const points = results.map((transactions, index) => {
     const month = index + 1;
     const summary = summarizeTransactions(transactions);
 
@@ -192,12 +247,15 @@ async function buildYearPoints(year: number) {
       ...summary
     };
   });
+
+  return { points, transactions: results.flat() };
 }
 
-async function buildMonthPoints(year: number, month: number) {
+async function buildMonthPoints(year: number, month: number): Promise<StatResult> {
   const transactions = await fetchTransactions(year, month);
   const daysInMonth = getDaysInMonth(year, month);
-  const byDay = new Map<number, Transaction[]>();
+  const weekCount = Math.ceil(daysInMonth / 7);
+  const byWeek = new Map<number, Transaction[]>();
 
   for (const transaction of transactions) {
     const isoDate = toISODate(transaction.date);
@@ -207,19 +265,22 @@ async function buildMonthPoints(year: number, month: number) {
       continue;
     }
 
-    byDay.set(day, [...(byDay.get(day) ?? []), transaction]);
+    const week = Math.floor((day - 1) / 7) + 1;
+    byWeek.set(week, [...(byWeek.get(week) ?? []), transaction]);
   }
 
-  return Array.from({ length: daysInMonth }, (_, index) => {
-    const day = index + 1;
-    const summary = summarizeTransactions(byDay.get(day) ?? []);
+  const points = Array.from({ length: weekCount }, (_, index) => {
+    const week = index + 1;
+    const summary = summarizeTransactions(byWeek.get(week) ?? []);
 
     return {
-      key: String(day),
-      label: String(day),
+      key: String(week),
+      label: `Tuần ${week}`,
       ...summary
     };
   });
+
+  return { points, transactions };
 }
 
 function summarizeTransactions(transactions: Transaction[]) {
@@ -262,128 +323,6 @@ function LegendDot({ color, label }: { color: string; label: string }) {
       <Text style={styles.legendText}>{label}</Text>
     </View>
   );
-}
-
-function LineChart({ points }: { points: StatPoint[] }) {
-  const { width } = useWindowDimensions();
-  const chartHeight = 220;
-  const contentWidth = Math.max(width - 64, points.length * 36, 280);
-  const plotWidth = contentWidth - 48;
-  const plotHeight = chartHeight - 44;
-  const series: Series[] = [
-    {
-      key: "income",
-      label: "Thu",
-      color: colors.income,
-      values: points.map((point) => point.income)
-    },
-    {
-      key: "expense",
-      label: "Chi",
-      color: colors.expense,
-      values: points.map((point) => point.expense)
-    },
-    {
-      key: "net",
-      label: "Thu - chi",
-      color: colors.primary,
-      values: points.map((point) => point.net)
-    }
-  ];
-
-  const allValues = series.flatMap((item) => item.values);
-  const minValue = Math.min(0, ...allValues);
-  const maxValue = Math.max(1, ...allValues);
-  const range = maxValue - minValue || 1;
-  const zeroY = 18 + ((maxValue - 0) / range) * plotHeight;
-
-  const getX = (index: number) => 24 + (points.length <= 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
-  const getY = (value: number) => 18 + ((maxValue - value) / range) * plotHeight;
-
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View style={[styles.chartCanvas, { height: chartHeight, width: contentWidth }]}>
-        <View style={[styles.gridLine, { top: 18 }]} />
-        <View style={[styles.gridLine, { top: 18 + plotHeight / 2 }]} />
-        <View style={[styles.gridLine, { top: 18 + plotHeight }]} />
-        {minValue < 0 ? <View style={[styles.zeroLine, { top: zeroY }]} /> : null}
-
-        {series.map((item) => (
-          <View key={item.key} style={StyleSheet.absoluteFill}>
-            {item.values.map((value, index) => {
-              if (index === 0) {
-                return null;
-              }
-
-              const x1 = getX(index - 1);
-              const y1 = getY(item.values[index - 1]);
-              const x2 = getX(index);
-              const y2 = getY(value);
-              const dx = x2 - x1;
-              const dy = y2 - y1;
-              const length = Math.sqrt(dx * dx + dy * dy);
-              const angle = Math.atan2(dy, dx);
-
-              return (
-                <View
-                  key={`${item.key}-line-${index}`}
-                  style={[
-                    styles.lineSegment,
-                    {
-                      backgroundColor: item.color,
-                      left: x1 + dx / 2 - length / 2,
-                      top: y1 + dy / 2 - 1,
-                      transform: [{ rotateZ: `${angle}rad` }],
-                      width: length
-                    }
-                  ]}
-                />
-              );
-            })}
-            {item.values.map((value, index) => (
-              <View
-                key={`${item.key}-dot-${index}`}
-                style={[
-                  styles.dot,
-                  {
-                    backgroundColor: item.color,
-                    left: getX(index) - 4,
-                    top: getY(value) - 4
-                  }
-                ]}
-              />
-            ))}
-          </View>
-        ))}
-
-        {points.map((point, index) => (
-          <Text key={point.key} style={[styles.axisLabel, { left: getX(index) - 16 }]}>
-            {point.label}
-          </Text>
-        ))}
-
-        <Text style={[styles.valueLabel, { top: 2 }]}>{formatCompactMoney(maxValue)}</Text>
-        <Text style={[styles.valueLabel, { top: chartHeight - 42 }]}>
-          {formatCompactMoney(minValue)}
-        </Text>
-      </View>
-    </ScrollView>
-  );
-}
-
-function formatCompactMoney(value: number) {
-  const absolute = Math.abs(value);
-  const sign = value < 0 ? "-" : "";
-
-  if (absolute >= 1_000_000) {
-    return `${sign}${formatMoney(absolute / 1_000_000)}tr`;
-  }
-
-  if (absolute >= 1_000) {
-    return `${sign}${formatMoney(absolute / 1_000)}k`;
-  }
-
-  return `${formatMoney(value)}`;
 }
 
 const styles = StyleSheet.create({
@@ -463,51 +402,32 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 2
   },
-  chartCanvas: {
-    overflow: "hidden"
+  detailBox: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: 8,
+    gap: 10,
+    padding: 12
   },
-  gridLine: {
-    backgroundColor: colors.border,
-    height: 1,
-    left: 24,
-    position: "absolute",
-    right: 24
+  detailLabel: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: "800"
   },
-  zeroLine: {
-    backgroundColor: colors.borderStrong,
-    height: 2,
-    left: 24,
-    position: "absolute",
-    right: 24
+  detailRow: {
+    flexDirection: "row",
+    gap: 10
   },
-  lineSegment: {
-    borderRadius: 999,
-    height: 2,
-    position: "absolute"
+  detailItem: {
+    flex: 1,
+    gap: 4
   },
-  dot: {
-    borderColor: colors.surface,
-    borderRadius: 999,
-    borderWidth: 2,
-    height: 8,
-    position: "absolute",
-    width: 8
-  },
-  axisLabel: {
-    bottom: 0,
+  detailItemLabel: {
     color: colors.muted,
-    fontSize: 11,
-    fontWeight: "700",
-    position: "absolute",
-    textAlign: "center",
-    width: 32
+    fontSize: 12,
+    fontWeight: "700"
   },
-  valueLabel: {
-    color: colors.muted,
-    fontSize: 10,
-    fontWeight: "700",
-    left: 0,
-    position: "absolute"
+  detailValue: {
+    fontSize: 15
   },
   legendRow: {
     flexDirection: "row",

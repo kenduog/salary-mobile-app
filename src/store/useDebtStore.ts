@@ -1,7 +1,14 @@
 import { create } from "zustand";
 
 import { getApiErrorMessage } from "../api/client";
-import { createDebt, deleteDebt, fetchDebts, updateDebt } from "../api/debts";
+import {
+  createDebt,
+  deleteDebt,
+  fetchDebts,
+  repayDebt,
+  RepayDebtResult,
+  updateDebt
+} from "../api/debts";
 import { Debt, DebtRole } from "../types";
 
 interface DebtPayload {
@@ -20,6 +27,10 @@ interface DebtState {
   createItem: (payload: DebtPayload) => Promise<void>;
   updateItem: (id: string, payload: DebtPayload) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
+  repayItem: (
+    id: string,
+    payload: { amount: number; date?: string }
+  ) => Promise<RepayDebtResult>;
 }
 
 export const useDebtStore = create<DebtState>((set) => ({
@@ -79,6 +90,23 @@ export const useDebtStore = create<DebtState>((set) => ({
       set({
         loading: false,
         error: getApiErrorMessage(error, "Không thể xóa công nợ")
+      });
+      throw error;
+    }
+  },
+  repayItem: async (id, payload) => {
+    try {
+      set({ loading: true, error: null });
+      const result = await repayDebt(id, payload);
+      set((state) => ({
+        data: state.data.map((entry) => (entry._id === id ? result.debt : entry)),
+        loading: false
+      }));
+      return result;
+    } catch (error) {
+      set({
+        loading: false,
+        error: getApiErrorMessage(error, "Không thể ghi nhận trả nợ")
       });
       throw error;
     }

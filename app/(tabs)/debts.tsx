@@ -6,11 +6,12 @@ import { AppButton } from "@/src/components/AppButton";
 import { DebtItem } from "@/src/components/DebtItem";
 import { EmptyState } from "@/src/components/EmptyState";
 import { LoadingView } from "@/src/components/LoadingView";
+import { RepayDebtDialog } from "@/src/components/RepayDebtDialog";
 import { SectionTitle } from "@/src/components/SectionTitle";
 import { SummaryCard } from "@/src/components/SummaryCard";
 import { colors } from "@/src/constants/colors";
 import { useDebts } from "@/src/hooks/useDebts";
-import { DebtRole } from "@/src/types";
+import { Debt, DebtRole } from "@/src/types";
 import { debtRoleLabel } from "@/src/utils/labels";
 import { showError, showSuccess } from "@/src/utils/toast";
 
@@ -18,7 +19,9 @@ type RoleFilter = DebtRole | "all";
 
 export default function DebtsScreen() {
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const { data, loading, error, removeItem } = useDebts();
+  const [repayTarget, setRepayTarget] = useState<Debt | null>(null);
+  const [repaying, setRepaying] = useState(false);
+  const { data, loading, error, removeItem, repayItem } = useDebts();
   const debtItems = Array.isArray(data) ? data : [];
 
   const items = [...debtItems]
@@ -47,6 +50,23 @@ export default function DebtsScreen() {
         }
       }
     ]);
+  };
+
+  const handleConfirmRepay = (amount: number) => {
+    if (!repayTarget) {
+      return;
+    }
+
+    setRepaying(true);
+    void repayItem(repayTarget._id, { amount })
+      .then(() => {
+        setRepayTarget(null);
+        showSuccess("Đã ghi nhận trả nợ và tạo giao dịch");
+      })
+      .catch((repayError) =>
+        showError(repayError instanceof Error ? repayError.message : "Không thể ghi nhận trả nợ")
+      )
+      .finally(() => setRepaying(false));
   };
 
   return (
@@ -92,6 +112,7 @@ export default function DebtsScreen() {
               item={item}
               onEdit={() => router.push({ pathname: "/debts/[id]", params: { id: item._id } })}
               onDelete={() => handleDelete(item._id)}
+              onRepay={() => setRepayTarget(item)}
             />
           ))
         ) : (
@@ -101,6 +122,13 @@ export default function DebtsScreen() {
           />
         )}
       </View>
+
+      <RepayDebtDialog
+        debt={repayTarget}
+        submitting={repaying}
+        onConfirm={handleConfirmRepay}
+        onClose={() => setRepayTarget(null)}
+      />
     </ScrollView>
   );
 }
