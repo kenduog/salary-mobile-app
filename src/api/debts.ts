@@ -12,6 +12,7 @@ export async function createDebt(payload: {
   amount: number;
   note?: string;
   debtDate: string;
+  recordTransaction?: boolean;
 }) {
   const response = await api.post<Debt>("/debts", payload);
   return getApiObject<Debt>(response.data, ["debt"]);
@@ -31,8 +32,9 @@ export async function updateDebt(
   return getApiObject<Debt>(response.data, ["debt"]);
 }
 
-export async function deleteDebt(id: string) {
-  const response = await api.delete(`/debts/${id}`);
+/** withTransactions = true → xóa luôn các khoản thu chi tự tạo từ khoản nợ. */
+export async function deleteDebt(id: string, withTransactions = false) {
+  const response = await api.delete(`/debts/${id}`, { params: withTransactions ? { withTransactions: "true" } : undefined });
   return response.data;
 }
 

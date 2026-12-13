@@ -19,11 +19,18 @@ export default function CreateDebtScreen() {
       <ModalCancel />
       <DebtForm
         submitLabel="Lưu công nợ"
+        showRecordOption
         initialValues={{ personId: "", role: "debtor", amount: "", debtDate: getTodayISODate(), note: "" }}
         onSubmit={async (payload) => {
           try {
             await create(payload);
-            showSuccess("Đã thêm công nợ");
+            showSuccess(
+              payload.recordTransaction
+                ? payload.role === "debtor"
+                  ? "Đã thêm nợ và tạo khoản chi"
+                  : "Đã thêm nợ và tạo khoản thu"
+                : "Đã thêm công nợ"
+            );
             router.back();
           } catch (error) {
             showError(errorMessage(error, "Không thể tạo công nợ"));

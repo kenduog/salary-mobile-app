@@ -12,6 +12,8 @@ export interface DebtPayload {
   amount: number;
   note?: string;
   debtDate: string;
+  /** Chỉ khi tạo mới: tự tạo khoản chi (cho vay) / khoản thu (đi vay). */
+  recordTransaction?: boolean;
 }
 
 interface DebtState {
@@ -22,7 +24,7 @@ interface DebtState {
   fetch: () => Promise<void>;
   create: (payload: DebtPayload) => Promise<Debt>;
   update: (id: string, payload: DebtPayload) => Promise<Debt>;
-  remove: (id: string) => Promise<void>;
+  remove: (id: string, withTransactions?: boolean) => Promise<void>;
   repay: (id: string, amount: number) => Promise<RepayDebtResult>;
 }
 
@@ -68,9 +70,9 @@ export const useDebtStore = create<DebtState>((set) => ({
       throw toAppError(error, "Không thể cập nhật công nợ");
     }
   },
-  remove: async (id) => {
+  remove: async (id, withTransactions = false) => {
     try {
-      await deleteDebt(id);
+      await deleteDebt(id, withTransactions);
       set((state) => ({ data: state.data.filter((entry) => entry._id !== id) }));
     } catch (error) {
       throw toAppError(error, "Không thể xóa công nợ");

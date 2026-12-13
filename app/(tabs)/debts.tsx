@@ -24,8 +24,8 @@ import { Debt, DebtRole } from "@/src/types";
 import { showActionSheet } from "@/src/utils/actionSheet";
 import { toISODate } from "@/src/utils/date";
 import { debtPersonName, debtRemaining, isDebtSettled } from "@/src/utils/debts";
-import { formatMoney } from "@/src/utils/money";
-import { confirmDestructive, errorMessage, showError, showSuccess } from "@/src/utils/toast";
+import { askDeleteDebt, offerDeleteSettledDebt } from "@/src/utils/debtActions";
+import { errorMessage, showError, showSuccess } from "@/src/utils/toast";
 
 type RoleFilter = DebtRole | "all";
 
@@ -71,7 +71,11 @@ export default function DebtsScreen() {
         upsertTransaction(result.transaction);
       }
       setRepayTarget(null);
-      showSuccess(isDebtSettled(result.debt) ? "Đã tất toán khoản nợ 🎉" : "Đã ghi nhận và tạo giao dịch");
+      if (isDebtSettled(result.debt)) {
+        offerDeleteSettledDebt(result.debt, remove);
+      } else {
+        showSuccess(result.debt.role === "debtor" ? "Đã tạo khoản thu \"Con nợ trả nợ\"" : "Đã tạo khoản chi \"Trả tiền nợ\"");
+      }
     } catch (repayError) {
       showError(errorMessage(repayError, "Không thể ghi nhận trả nợ"));
     } finally {
@@ -83,20 +87,7 @@ export default function DebtsScreen() {
     showActionSheet(debtPersonName(item), [
       ...(!isDebtSettled(item) ? [{ label: item.role === "debtor" ? "Ghi nhận thu nợ" : "Ghi nhận trả nợ", onPress: () => setRepayTarget(item) }] : []),
       { label: "Sửa", onPress: () => openEdit(item) },
-      {
-        label: "Xóa",
-        destructive: true,
-        onPress: () =>
-          confirmDestructive({
-            title: "Xóa công nợ?",
-            message: `${debtPersonName(item)} · ${formatMoney(item.amount)} đ. Các giao dịch trả nợ đã tạo sẽ được giữ lại.`,
-            onConfirm: () => {
-              remove(item._id)
-                .then(() => showSuccess("Đã xóa công nợ"))
-                .catch((removeError) => showError(errorMessage(removeError, "Không thể xóa công nợ")));
-            }
-          })
-      }
+      { label: "Xóa", destructive: true, onPress: () => askDeleteDebt(item, remove) }
     ]);
   };
 

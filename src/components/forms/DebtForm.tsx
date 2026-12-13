@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Stack } from "expo-router";
 import { Controller, useForm } from "react-hook-form";
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, Switch, Text, View } from "react-native";
 
 import { useDebtPersonStore } from "../../store/useDebtPersonStore";
 import { DebtPayload } from "../../store/useDebtStore";
@@ -26,9 +27,12 @@ interface DebtFormProps {
   paidAmount?: number;
   onSubmit: (payload: DebtPayload) => Promise<void>;
   onDelete?: () => void;
+  /** Màn tạo mới: hiện công tắc tự tạo khoản thu/chi. */
+  showRecordOption?: boolean;
 }
 
-export function DebtForm({ initialValues, submitLabel, paidAmount = 0, onSubmit, onDelete }: DebtFormProps) {
+export function DebtForm({ initialValues, submitLabel, paidAmount = 0, onSubmit, onDelete, showRecordOption }: DebtFormProps) {
+  const [recordTransaction, setRecordTransaction] = useState(true);
   const persons = useDebtPersonStore((state) => state.data);
   const createPerson = useDebtPersonStore((state) => state.create);
 
@@ -52,7 +56,8 @@ export function DebtForm({ initialValues, submitLabel, paidAmount = 0, onSubmit,
       role: values.role,
       amount,
       debtDate: toISODate(values.debtDate),
-      note: values.note.trim()
+      note: values.note.trim(),
+      ...(showRecordOption ? { recordTransaction } : null)
     });
   });
 
@@ -144,6 +149,26 @@ export function DebtForm({ initialValues, submitLabel, paidAmount = 0, onSubmit,
           )}
         />
 
+        {showRecordOption ? (
+          <View style={styles.recordRow}>
+            <View style={styles.recordText}>
+              <Text style={styles.recordTitle}>
+                {role === "debtor" ? "Tự tạo khoản chi \"Con nợ mượn tiền\"" : "Tự tạo khoản thu \"Đi vay\""}
+              </Text>
+              <Text style={styles.recordHint}>
+                {role === "debtor"
+                  ? "Tiền đưa cho người mượn được trừ khỏi số dư. Khi họ trả, app tự tạo khoản thu \"Con nợ trả nợ\"."
+                  : "Tiền vay được cộng vào số dư. Khi bạn trả, app tự tạo khoản chi \"Trả tiền nợ\"."}
+              </Text>
+            </View>
+            <Switch
+              value={recordTransaction}
+              onValueChange={setRecordTransaction}
+              trackColor={{ true: colors.primary, false: colors.borderStrong }}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.actions}>
           <Button title={submitLabel} icon="checkmark-circle" loading={saving} onPress={() => void submit()} />
           {onDelete ? <Button title="Xóa công nợ" icon="trash-outline" variant="dangerTinted" onPress={onDelete} /> : null}
@@ -166,5 +191,26 @@ const styles = StyleSheet.create({
   actions: {
     gap: spacing.md,
     marginTop: spacing.sm
+  },
+  recordRow: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    flexDirection: "row",
+    gap: spacing.md,
+    padding: spacing.md
+  },
+  recordText: {
+    flex: 1,
+    gap: 2
+  },
+  recordTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "700"
+  },
+  recordHint: {
+    color: colors.muted,
+    fontSize: 13
   }
 });

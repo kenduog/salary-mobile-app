@@ -25,7 +25,7 @@ interface FundFormProps {
   onDelete?: () => void;
 }
 
-const PERCENT_PRESETS = [0, 5, 10, 15, 20];
+const PERCENT_PRESETS = [0, 5, 10, 15, 20, 30, 50];
 
 function defaultTargetDate() {
   const date = new Date();
@@ -247,7 +247,7 @@ export function FundForm({ initialValues, submitLabel, onSubmit, onDelete }: Fun
         <View style={styles.block}>
           <Text style={fieldStyles.label}>Tự chia % thu nhập vào quỹ này</Text>
           <View style={styles.wrap}>
-            {PERCENT_PRESETS.map((value) => (
+            {(PERCENT_PRESETS.includes(percent) ? PERCENT_PRESETS : [...PERCENT_PRESETS, percent].sort((a, b) => a - b)).map((value) => (
               <Pressable
                 key={value}
                 accessibilityRole="button"

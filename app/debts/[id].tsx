@@ -6,10 +6,10 @@ import { useFocusFetch } from "@/src/hooks/useFocusFetch";
 import { useDebtPersonStore } from "@/src/store/useDebtPersonStore";
 import { useDebtStore } from "@/src/store/useDebtStore";
 import { toISODate } from "@/src/utils/date";
-import { debtPaid, debtPersonId, debtPersonName } from "@/src/utils/debts";
-import { formatMoney } from "@/src/utils/money";
+import { debtPaid, debtPersonId } from "@/src/utils/debts";
 import { firstParam } from "@/src/utils/params";
-import { confirmDestructive, errorMessage, showError, showSuccess } from "@/src/utils/toast";
+import { askDeleteDebt } from "@/src/utils/debtActions";
+import { errorMessage, showError, showSuccess } from "@/src/utils/toast";
 
 export default function EditDebtScreen() {
   const id = firstParam(useLocalSearchParams<{ id: string }>().id) ?? "";
@@ -28,19 +28,7 @@ export default function EditDebtScreen() {
     return <NotFound loading={loading || !loaded} error={error} title="Không tìm thấy công nợ" onRetry={() => void fetchDebts()} />;
   }
 
-  const onDelete = () =>
-    confirmDestructive({
-      title: "Xóa công nợ?",
-      message: `${debtPersonName(item)} · ${formatMoney(item.amount)} đ`,
-      onConfirm: () => {
-        remove(item._id)
-          .then(() => {
-            showSuccess("Đã xóa công nợ");
-            router.back();
-          })
-          .catch((removeError) => showError(errorMessage(removeError, "Không thể xóa công nợ")));
-      }
-    });
+  const onDelete = () => askDeleteDebt(item, remove, () => router.back());
 
   return (
     <DebtForm
