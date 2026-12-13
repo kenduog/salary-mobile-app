@@ -1,292 +1,313 @@
-import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useMemo, useState } from "react";
+import { RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppButton } from "@/src/components/AppButton";
-import { AppCard } from "@/src/components/AppCard";
-import { DatePickerField } from "@/src/components/DatePickerField";
-import { EmptyState } from "@/src/components/EmptyState";
-import { LoadingView } from "@/src/components/LoadingView";
-import { SectionTitle } from "@/src/components/SectionTitle";
-import { SummaryCard } from "@/src/components/SummaryCard";
-import { TransactionItem } from "@/src/components/TransactionItem";
-import { colors } from "@/src/constants/colors";
-import { useTransactions } from "@/src/hooks/useTransactions";
-import { formatDateVN, getCurrentMonthYear, getTodayISODate, toISODate } from "@/src/utils/date";
+import { TransactionRow } from "@/src/components/TransactionRow";
+import { Card } from "@/src/components/ui/Card";
+import { EmptyState } from "@/src/components/ui/EmptyState";
+import { ErrorBanner } from "@/src/components/ui/ErrorBanner";
+import { IconButton } from "@/src/components/ui/IconButton";
+import { LoadingView } from "@/src/components/ui/LoadingView";
+import { MoneyText } from "@/src/components/ui/MoneyText";
+import { MonthSwitcher } from "@/src/components/ui/MonthSwitcher";
+import { ScreenHeader } from "@/src/components/ui/Screen";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
+import { useFocusFetch } from "@/src/hooks/useFocusFetch";
+import { useRefreshing } from "@/src/hooks/useRefreshing";
+import { useTransactionStore } from "@/src/store/useTransactionStore";
+import { colors, radius, spacing } from "@/src/theme";
+import { Transaction } from "@/src/types";
+import { showActionSheet } from "@/src/utils/actionSheet";
+import { formatDayHeader, getCurrentMonthYear, MonthYear } from "@/src/utils/date";
+import { formatMoney } from "@/src/utils/money";
+import { confirmDestructive, errorMessage, showError, showSuccess } from "@/src/utils/toast";
+import { categoryName, groupByDay, summarize, transactionType } from "@/src/utils/transactions";
 
-type DateFilterMode = "today" | "day" | "month";
+type TypeFilter = "all" | "income" | "expense";
+
+function normalize(text: string) {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d");
+}
 
 export default function TransactionsScreen() {
-  const today = getTodayISODate();
-  const [dateFilterMode, setDateFilterMode] = useState<DateFilterMode>("today");
-  const [selectedDate, setSelectedDate] = useState(today);
-  const [monthFilter, setMonthFilter] = useState(getCurrentMonthYear());
+  const insets = useSafeAreaInsets();
+  const [period, setPeriod] = useState<MonthYear>(getCurrentMonthYear);
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [query, setQuery] = useState("");
 
-  const activePeriod = useMemo(() => {
-    if (dateFilterMode === "month") {
-      return monthFilter;
-    }
+  const items = useTransactionStore((state) => state.items);
+  const loading = useTransactionStore((state) => state.loading);
+  const error = useTransactionStore((state) => state.error);
+  const fetch = useTransactionStore((state) => state.fetch);
+  const remove = useTransactionStore((state) => state.remove);
 
-    return getMonthYearFromISO(dateFilterMode === "today" ? today : selectedDate);
-  }, [dateFilterMode, monthFilter, selectedDate, today]);
+  const load = useFocusFetch(() => fetch(period), [period.month, period.year]);
+  const { refreshing, onRefresh } = useRefreshing(load);
 
-  const { data, loading, error } = useTransactions(activePeriod.month, activePeriod.year);
-  const transactionItems = useMemo(() => (Array.isArray(data) ? data : []), [data]);
+  const filtered = useMemo(() => {
+    const keyword = normalize(query.trim());
+    return items.filter((item) => {
+      if (typeFilter !== "all" && transactionType(item) !== typeFilter) {
+        return false;
+      }
+      if (!keyword) {
+        return true;
+      }
+      return normalize(`${categoryName(item)} ${item.note ?? ""} ${item.amount}`).includes(keyword);
+    });
+  }, [items, query, typeFilter]);
 
-  const items = useMemo(() => {
-    const filterDate = dateFilterMode === "today" ? today : selectedDate;
-    const visibleItems =
-      dateFilterMode === "month"
-        ? transactionItems
-        : transactionItems.filter((item) => toISODate(item.date) === filterDate);
+  const sections = useMemo(() => groupByDay(filtered), [filtered]);
+  const totals = summarize(filtered);
 
-    return [...visibleItems].sort(compareTransactionsNewestFirst);
-  }, [dateFilterMode, selectedDate, today, transactionItems]);
+  const openActions = (item: Transaction) => {
+    showActionSheet(categoryName(item), [
+      { label: "Xem chi tiết", onPress: () => router.push({ pathname: "/transactions/[id]", params: { id: item._id } }) },
+      { label: "Sửa", onPress: () => router.push({ pathname: "/transactions/[id]/edit", params: { id: item._id } }) },
+      {
+        label: "Xóa",
+        destructive: true,
+        onPress: () =>
+          confirmDestructive({
+            title: "Xóa giao dịch?",
+            message: `${categoryName(item)} · ${formatMoney(item.amount)} đ`,
+            onConfirm: () => {
+              remove(item._id)
+                .then(() => showSuccess("Đã xóa giao dịch"))
+                .catch((removeError) => showError(errorMessage(removeError, "Không thể xóa giao dịch")));
+            }
+          })
+      }
+    ]);
+  };
 
-  const summary = useMemo(
-    () =>
-      items.reduce(
-        (acc, item) => {
-          if (item.categoryId.type === "income") {
-            acc.income += item.amount;
-          } else {
-            acc.expense += item.amount;
-          }
-
-          return acc;
-        },
-        { income: 0, expense: 0 }
-      ),
-    [items]
-  );
-
-  const listSubtitle =
-    dateFilterMode === "month"
-      ? `Tháng ${activePeriod.month} năm ${activePeriod.year}`
-      : formatDateVN(dateFilterMode === "today" ? today : selectedDate);
-
-  return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Thu chi" subtitle="Quản lý giao dịch theo tháng và danh mục" />
-
-      <AppCard style={styles.filterCard}>
-        <View style={styles.segmentRow}>
-          <AppButton
-            title="Hôm nay"
-            variant={dateFilterMode === "today" ? "primary" : "secondary"}
-            onPress={() => setDateFilterMode("today")}
-            style={styles.segmentButton}
+  const header = (
+    <View style={styles.header}>
+      <ScreenHeader
+        title="Thu chi"
+        right={
+          <IconButton
+            icon="add"
+            accessibilityLabel="Thêm giao dịch"
+            color={colors.white}
+            background={colors.primary}
+            onPress={() => router.push("/transactions/create")}
           />
-          <AppButton
-            title="Chọn ngày"
-            variant={dateFilterMode === "day" ? "primary" : "secondary"}
-            onPress={() => setDateFilterMode("day")}
-            style={styles.segmentButton}
-          />
-          <AppButton
-            title="Cả tháng"
-            variant={dateFilterMode === "month" ? "primary" : "secondary"}
-            onPress={() => setDateFilterMode("month")}
-            style={styles.segmentButton}
-          />
-        </View>
+        }
+      />
+      <MonthSwitcher value={period} onChange={setPeriod} />
 
-        {dateFilterMode === "day" ? (
-          <DatePickerField label="Ngày cần xem" value={selectedDate} onChange={setSelectedDate} />
-        ) : null}
+      <View style={styles.search}>
+        <Ionicons name="search" size={18} color={colors.placeholder} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Tìm theo danh mục, ghi chú, số tiền"
+          placeholderTextColor={colors.placeholder}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+          style={styles.searchInput}
+        />
+      </View>
 
-        {dateFilterMode === "month" ? (
-          <View style={styles.monthRow}>
-            <AppButton
-              title="Trước"
-              icon="chevron-back"
-              variant="secondary"
-              onPress={() => setMonthFilter((current) => shiftMonth(current, -1))}
-              style={styles.monthButton}
-            />
-            <View style={styles.monthTextWrap}>
-              <Text style={styles.monthTitle}>Tháng {monthFilter.month}</Text>
-              <Text style={styles.monthYear}>{monthFilter.year}</Text>
-            </View>
-            <AppButton
-              title="Sau"
-              icon="chevron-forward"
-              variant="secondary"
-              onPress={() => setMonthFilter((current) => shiftMonth(current, 1))}
-              style={styles.monthButton}
-            />
-          </View>
-        ) : (
-          <Text style={styles.filterHint}>{listSubtitle}</Text>
-        )}
-      </AppCard>
-
-      <AppButton
-        title="Thêm giao dịch"
-        icon="add"
-        onPress={() => router.push("/transactions/create")}
+      <SegmentedControl
+        value={typeFilter}
+        onChange={setTypeFilter}
+        options={[
+          { value: "all", label: "Tất cả" },
+          { value: "income", label: "Thu", activeColor: colors.income },
+          { value: "expense", label: "Chi", activeColor: colors.expense }
+        ]}
       />
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Card style={styles.summary}>
+        <SummaryCell label="Thu" value={totals.income} tone="income" />
+        <View style={styles.summaryDivider} />
+        <SummaryCell label="Chi" value={totals.expense} tone="expense" />
+        <View style={styles.summaryDivider} />
+        <SummaryCell label="Cân đối" value={totals.net} tone="auto" signed />
+      </Card>
 
-      <View style={styles.grid}>
-        <SummaryCard title="Tổng thu" value={summary.income} variant="income" />
-        <SummaryCard title="Tổng chi" value={summary.expense} variant="expense" />
-      </View>
-      <SummaryCard title="Cân đối" value={summary.income - summary.expense} />
+      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
+      {filtered.length ? <Text style={styles.hint}>Nhấn giữ một giao dịch để sửa hoặc xóa nhanh</Text> : null}
+    </View>
+  );
 
-      {loading && !items.length ? <LoadingView /> : null}
-
-      <View style={styles.listHeader}>
-        <View>
-          <Text style={styles.listTitle}>Danh sách giao dịch</Text>
-          <Text style={styles.listSubtitle}>{listSubtitle} · Mới nhất trước</Text>
+  return (
+    <SectionList
+      style={styles.list}
+      sections={sections}
+      keyExtractor={(item) => item._id}
+      stickySectionHeadersEnabled={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: spacing.xxl * 2 }}
+      ListHeaderComponent={header}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+      }
+      renderSectionHeader={({ section }) => (
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>{formatDayHeader(section.date)}</Text>
+          <Text style={styles.sectionTotals}>
+            {section.income ? <Text style={{ color: colors.income }}>+{formatMoney(section.income)}</Text> : null}
+            {section.income && section.expense ? "  " : null}
+            {section.expense ? <Text style={{ color: colors.expense }}>-{formatMoney(section.expense)}</Text> : null}
+          </Text>
         </View>
-        <Text style={styles.itemCount}>{items.length}</Text>
-      </View>
-
-      <View style={styles.list}>
-        {items.length ? (
-          items.map((item) => (
-            <TransactionItem
-              key={item._id}
-              item={item}
-              onDetail={() =>
-                router.push({
-                  pathname: "/transactions/[id]",
-                  params: {
-                    id: item._id,
-                    month: String(activePeriod.month),
-                    year: String(activePeriod.year)
-                  }
-                })
-              }
-            />
-          ))
-        ) : (
-          <EmptyState
-            title="Chưa có giao dịch"
-            description="Không có giao dịch trong khoảng thời gian đang chọn."
+      )}
+      renderItem={({ item, index, section }) => (
+        <View
+          style={[
+            styles.rowWrap,
+            index === 0 && styles.rowFirst,
+            index === section.data.length - 1 && styles.rowLast
+          ]}
+        >
+          {index > 0 ? <View style={styles.separator} /> : null}
+          <TransactionRow
+            item={item}
+            onPress={() => router.push({ pathname: "/transactions/[id]", params: { id: item._id } })}
+            onLongPress={() => openActions(item)}
           />
-        )}
-      </View>
-    </ScrollView>
+        </View>
+      )}
+      ListEmptyComponent={
+        loading ? (
+          <LoadingView />
+        ) : (
+          <Card style={styles.emptyCard}>
+            <EmptyState
+              icon="receipt-outline"
+              title={query || typeFilter !== "all" ? "Không tìm thấy giao dịch" : "Chưa có giao dịch"}
+              description={
+                query || typeFilter !== "all"
+                  ? "Thử đổi bộ lọc hoặc từ khóa tìm kiếm."
+                  : "Tháng này chưa có khoản thu chi nào."
+              }
+              actionTitle={query || typeFilter !== "all" ? undefined : "Thêm giao dịch"}
+              onAction={() => router.push("/transactions/create")}
+            />
+          </Card>
+        )
+      }
+    />
   );
 }
 
-function getMonthYearFromISO(value: string) {
-  const isoDate = toISODate(value) || getTodayISODate();
-  const month = Number(isoDate.slice(5, 7));
-  const year = Number(isoDate.slice(0, 4));
-
-  return { month, year };
-}
-
-function shiftMonth(current: { month: number; year: number }, step: number) {
-  const nextDate = new Date(current.year, current.month - 1 + step, 1);
-  return {
-    month: nextDate.getMonth() + 1,
-    year: nextDate.getFullYear()
-  };
-}
-
-function compareTransactionsNewestFirst(
-  a: { date: string; createdAt?: string },
-  b: { date: string; createdAt?: string }
-) {
-  const dateDiff = getDateOnlyTime(b.date) - getDateOnlyTime(a.date);
-
-  if (dateDiff !== 0) {
-    return dateDiff;
-  }
-
-  return getRawTime(b.createdAt) - getRawTime(a.createdAt);
-}
-
-function getDateOnlyTime(value?: string) {
-  const isoDate = toISODate(value || "");
-  const date = new Date(`${isoDate}T00:00:00`);
-  const time = date.getTime();
-  return Number.isNaN(time) ? 0 : time;
-}
-
-function getRawTime(value?: string) {
-  const time = new Date(value || "").getTime();
-  return Number.isNaN(time) ? 0 : time;
+function SummaryCell({
+  label,
+  value,
+  tone,
+  signed
+}: {
+  label: string;
+  value: number;
+  tone: "income" | "expense" | "auto";
+  signed?: boolean;
+}) {
+  return (
+    <View style={styles.summaryCell}>
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <MoneyText value={value} tone={tone} signed={signed} style={styles.summaryValue} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: 16,
-    padding: 16,
-    paddingBottom: 32
-  },
-  error: {
-    color: colors.danger
-  },
-  grid: {
-    flexDirection: "row",
-    gap: 16
-  },
-  filterCard: {
-    gap: 14
-  },
-  segmentRow: {
-    flexDirection: "row",
-    gap: 8
-  },
-  segmentButton: {
+  list: {
+    backgroundColor: colors.background,
     flex: 1
   },
-  filterHint: {
-    color: colors.muted,
-    fontSize: 14,
-    fontWeight: "700"
+  header: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg
   },
-  monthRow: {
+  search: {
     alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     flexDirection: "row",
-    gap: 10
+    gap: spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.md
   },
-  monthButton: {
-    minWidth: 96
+  searchInput: {
+    color: colors.text,
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: 10
   },
-  monthTextWrap: {
+  summary: {
+    flexDirection: "row",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md
+  },
+  summaryCell: {
     alignItems: "center",
     flex: 1,
     gap: 2
   },
-  monthTitle: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: "800"
+  summaryDivider: {
+    backgroundColor: colors.border,
+    width: StyleSheet.hairlineWidth
   },
-  monthYear: {
+  summaryLabel: {
     color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  summaryValue: {
+    fontSize: 15
+  },
+  hint: {
+    color: colors.placeholder,
+    fontSize: 12,
+    textAlign: "center"
+  },
+  sectionHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.lg + spacing.xs,
+    paddingTop: spacing.lg
+  },
+  sectionTitle: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    fontWeight: "700"
+  },
+  sectionTotals: {
     fontSize: 13,
     fontWeight: "700"
   },
-  listHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between"
+  rowWrap: {
+    backgroundColor: colors.surface,
+    marginHorizontal: spacing.lg,
+    overflow: "hidden"
   },
-  listTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: "800"
+  rowFirst: {
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg
   },
-  listSubtitle: {
-    color: colors.muted,
-    fontSize: 13,
-    marginTop: 3
+  rowLast: {
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg
   },
-  itemCount: {
-    color: colors.primary,
-    fontSize: 16,
-    fontWeight: "800"
+  separator: {
+    backgroundColor: colors.border,
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 68
   },
-  list: {
-    gap: 12
+  emptyCard: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg
   }
 });

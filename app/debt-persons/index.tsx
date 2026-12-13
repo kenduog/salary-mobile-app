@@ -1,108 +1,112 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
 
-import { AppButton } from "@/src/components/AppButton";
-import { AppCard } from "@/src/components/AppCard";
-import { EmptyState } from "@/src/components/EmptyState";
-import { LoadingView } from "@/src/components/LoadingView";
-import { SectionTitle } from "@/src/components/SectionTitle";
-import { colors } from "@/src/constants/colors";
-import { useDebtPersons } from "@/src/hooks/useDebtPersons";
-import { showError, showSuccess } from "@/src/utils/toast";
+import { Button } from "@/src/components/ui/Button";
+import { Card } from "@/src/components/ui/Card";
+import { EmptyState } from "@/src/components/ui/EmptyState";
+import { ErrorBanner } from "@/src/components/ui/ErrorBanner";
+import { ListGroup, ListRow } from "@/src/components/ui/ListGroup";
+import { LoadingView } from "@/src/components/ui/LoadingView";
+import { useFocusFetch } from "@/src/hooks/useFocusFetch";
+import { useRefreshing } from "@/src/hooks/useRefreshing";
+import { useDebtPersonStore } from "@/src/store/useDebtPersonStore";
+import { useDebtStore } from "@/src/store/useDebtStore";
+import { colors, spacing } from "@/src/theme";
+import { DebtPerson } from "@/src/types";
+import { showActionSheet } from "@/src/utils/actionSheet";
+import { debtPersonId, isDebtSettled } from "@/src/utils/debts";
+import { confirmDestructive, errorMessage, showError, showSuccess } from "@/src/utils/toast";
 
-export default function DebtPersonsIndexScreen() {
-  const { data, loading, error, removeItem } = useDebtPersons();
-  const personItems = Array.isArray(data) ? data : [];
-  const items = [...personItems].sort((a, b) => a.name.localeCompare(b.name));
+export default function DebtPersonsScreen() {
+  const data = useDebtPersonStore((state) => state.data);
+  const loaded = useDebtPersonStore((state) => state.loaded);
+  const loading = useDebtPersonStore((state) => state.loading);
+  const error = useDebtPersonStore((state) => state.error);
+  const fetch = useDebtPersonStore((state) => state.fetch);
+  const remove = useDebtPersonStore((state) => state.remove);
+  const debts = useDebtStore((state) => state.data);
+  const fetchDebts = useDebtStore((state) => state.fetch);
 
-  const handleDelete = (id: string) => {
-    Alert.alert("Xóa người công nợ", "Bạn có chắc muốn xóa người này?", [
-      { text: "Hủy", style: "cancel" },
-      {
-        text: "Xóa",
-        style: "destructive",
-        onPress: () => {
-          void removeItem(id)
-            .then(() => showSuccess("Đã xóa người công nợ"))
-            .catch((deleteError) =>
-              showError(
-                deleteError instanceof Error ? deleteError.message : "Không thể xóa người công nợ"
-              )
-            );
-        }
+  const load = useFocusFetch(() => Promise.all([fetch(), fetchDebts()]), []);
+  const { refreshing, onRefresh } = useRefreshing(load);
+
+  const items = [...data].sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const openCount = (person: DebtPerson) =>
+    debts.filter((debt) => debtPersonId(debt) === person._id && !isDebtSettled(debt)).length;
+
+  const openEdit = (item: DebtPerson) => router.push({ pathname: "/debt-persons/[id]", params: { id: item._id } });
+  const confirmDelete = (item: DebtPerson) =>
+    confirmDestructive({
+      title: `Xóa "${item.name}"?`,
+      message: "Không thể xóa người đang có công nợ.",
+      onConfirm: () => {
+        remove(item._id)
+          .then(() => showSuccess("Đã xóa"))
+          .catch((removeError) => showError(errorMessage(removeError, "Không thể xóa người")));
       }
-    ]);
-  };
+    });
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle title="Người công nợ" subtitle="Quản lý danh sách người gắn với công nợ" />
-      <AppButton title="Thêm người" icon="add" onPress={() => router.push("/debt-persons/create")} />
+    <ScrollView
+      style={styles.flex}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+    >
+      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {loading && !items.length ? <LoadingView /> : null}
-
-      <View style={styles.list}>
-        {items.length ? (
-          items.map((item) => (
-            <AppCard key={item._id} style={styles.card}>
-              <Text style={styles.title}>{item.name}</Text>
-              <View style={styles.actions}>
-                <AppButton
-                  title="Sửa"
-                  icon="create-outline"
-                  variant="secondary"
-                  onPress={() =>
-                    router.push({ pathname: "/debt-persons/[id]", params: { id: item._id } })
+      {loading && !loaded ? (
+        <LoadingView />
+      ) : items.length ? (
+        <>
+          <ListGroup>
+            {items.map((item) => {
+              const count = openCount(item);
+              return (
+                <ListRow
+                  key={item._id}
+                  icon="person"
+                  iconColor="#7C3AED"
+                  iconBackground="#EDE9FE"
+                  title={item.name}
+                  subtitle={count ? `${count} khoản đang nợ` : "Không có khoản nợ mở"}
+                  chevron
+                  onPress={() => openEdit(item)}
+                  onLongPress={() =>
+                    showActionSheet(item.name, [
+                      { label: "Sửa", onPress: () => openEdit(item) },
+                      { label: "Xóa", destructive: true, onPress: () => confirmDelete(item) }
+                    ])
                   }
-                  style={styles.actionButton}
                 />
-                <AppButton
-                  title="Xóa"
-                  icon="trash-outline"
-                  variant="danger"
-                  onPress={() => handleDelete(item._id)}
-                  style={styles.actionButton}
-                />
-              </View>
-            </AppCard>
-          ))
-        ) : (
-          <EmptyState
-            title="Chưa có người công nợ"
-            description="Thêm danh sách người trước khi tạo bản ghi công nợ."
-          />
-        )}
-      </View>
+              );
+            })}
+          </ListGroup>
+          <Text style={styles.hint}>Nhấn giữ để xóa nhanh</Text>
+        </>
+      ) : (
+        <Card>
+          <EmptyState icon="people-outline" title="Chưa có ai" description="Thêm người để gắn vào các khoản công nợ." />
+        </Card>
+      )}
+
+      <Button title="Thêm người" icon="person-add" variant="tinted" onPress={() => router.push("/debt-persons/create")} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: 16,
-    padding: 16,
-    paddingBottom: 32
-  },
-  error: {
-    color: colors.danger
-  },
-  list: {
-    gap: 12
-  },
-  card: {
-    gap: 14
-  },
-  title: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: "700"
-  },
-  actions: {
-    flexDirection: "row",
-    gap: 12
-  },
-  actionButton: {
+  flex: {
+    backgroundColor: colors.background,
     flex: 1
+  },
+  content: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl * 2
+  },
+  hint: {
+    color: colors.placeholder,
+    fontSize: 12,
+    textAlign: "center"
   }
 });

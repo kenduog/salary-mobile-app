@@ -9,7 +9,7 @@ export async function getDashboard(year: number, month: number) {
   return getApiObject<DashboardSummary>(response.data, ["summary", "dashboard"]);
 }
 
-export async function adjustBalance(amount: number, date?: string) {
+export async function adjustBalance(amount: number, date: string) {
   const response = await api.post<BalanceAdjustResult>("/dashboard/balance", {
     amount,
     date

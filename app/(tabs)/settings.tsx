@@ -1,65 +1,98 @@
+import Constants from "expo-constants";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
-import { AppButton } from "@/src/components/AppButton";
-import { AppCard } from "@/src/components/AppCard";
-import { SectionTitle } from "@/src/components/SectionTitle";
-import { colors } from "@/src/constants/colors";
+import { ListGroup, ListRow } from "@/src/components/ui/ListGroup";
+import { Screen } from "@/src/components/ui/Screen";
+import { SectionHeader } from "@/src/components/ui/SectionHeader";
+import { API_BASE_URL } from "@/src/constants/api";
+import { useFocusFetch } from "@/src/hooks/useFocusFetch";
+import { useCategoryStore } from "@/src/store/useCategoryStore";
+import { useDebtPersonStore } from "@/src/store/useDebtPersonStore";
+import { colors, spacing } from "@/src/theme";
 
 export default function SettingsScreen() {
-  return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle
-        title="Cấu hình dữ liệu"
-        subtitle="Quản lý danh mục thu chi và danh sách người công nợ"
-      />
+  const categories = useCategoryStore((state) => state.data);
+  const persons = useDebtPersonStore((state) => state.data);
+  const fetchCategories = useCategoryStore((state) => state.fetch);
+  const fetchPersons = useDebtPersonStore((state) => state.fetch);
 
-      <AppCard style={styles.card}>
-        <View style={styles.cardText}>
-          <Text style={styles.title}>Danh mục thu chi</Text>
-          <Text style={styles.description}>Thêm, sửa, xóa danh mục tùy chỉnh cho giao dịch.</Text>
-        </View>
-        <AppButton
-          title="Mở danh mục"
-          icon="folder-open-outline"
+  useFocusFetch(() => Promise.all([fetchCategories(), fetchPersons()]), []);
+
+  const incomeCount = categories.filter((item) => item.type === "income").length;
+  const version = Constants.expoConfig?.version ?? "1.0.0";
+  const host = API_BASE_URL.replace(/^https?:\/\//, "").split("/")[0];
+
+  return (
+    <Screen title="Cài đặt" subtitle="Quản lý dữ liệu dùng chung">
+      <SectionHeader title="Dữ liệu" />
+      <ListGroup>
+        <ListRow
+          icon="pricetags"
+          title="Danh mục thu chi"
+          subtitle={`${incomeCount} thu · ${categories.length - incomeCount} chi`}
+          chevron
           onPress={() => router.push("/categories")}
         />
-      </AppCard>
-
-      <AppCard style={styles.card}>
-        <View style={styles.cardText}>
-          <Text style={styles.title}>Người công nợ</Text>
-          <Text style={styles.description}>Quản lý danh sách người bạn muốn gắn cho công nợ.</Text>
-        </View>
-        <AppButton
-          title="Mở danh sách"
-          icon="people-outline"
+        <ListRow
+          icon="people"
+          iconColor="#7C3AED"
+          iconBackground="#EDE9FE"
+          title="Người công nợ"
+          subtitle={`${persons.length} người`}
+          chevron
           onPress={() => router.push("/debt-persons")}
         />
-      </AppCard>
-    </ScrollView>
+      </ListGroup>
+
+      <SectionHeader title="Thao tác nhanh" />
+      <ListGroup>
+        <ListRow icon="add-circle" title="Thêm giao dịch" chevron onPress={() => router.push("/transactions/create")} />
+        <ListRow
+          icon="document-text"
+          iconColor={colors.warning}
+          iconBackground={colors.warningSoft}
+          title="Thêm công nợ"
+          chevron
+          onPress={() => router.push("/debts/create")}
+        />
+      </ListGroup>
+
+      <SectionHeader title="Thông tin" />
+      <ListGroup>
+        <ListRow
+          icon="information-circle"
+          iconColor={colors.muted}
+          iconBackground={colors.surfaceMuted}
+          title="Phiên bản"
+          right={<Text style={styles.value}>{version}</Text>}
+        />
+        <ListRow
+          icon="cloud"
+          iconColor={colors.muted}
+          iconBackground={colors.surfaceMuted}
+          title="Máy chủ"
+          right={
+            <Text style={styles.value} numberOfLines={1}>
+              {host}
+            </Text>
+          }
+        />
+      </ListGroup>
+      <Text style={styles.footer}>Mẹo: nhấn giữ một giao dịch hoặc khoản nợ để sửa / xóa nhanh.</Text>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: 16,
-    padding: 16,
-    paddingBottom: 32
-  },
-  card: {
-    gap: 14
-  },
-  cardText: {
-    gap: 6
-  },
-  title: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: "700"
-  },
-  description: {
+  value: {
     color: colors.muted,
-    fontSize: 14
+    fontSize: 15
+  },
+  footer: {
+    color: colors.placeholder,
+    fontSize: 13,
+    marginTop: spacing.sm,
+    textAlign: "center"
   }
 });

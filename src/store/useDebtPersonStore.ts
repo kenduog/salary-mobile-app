@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import { getApiErrorMessage } from "../api/client";
+import { getApiErrorMessage, toAppError } from "../api/client";
 import {
   createDebtPerson,
   deleteDebtPerson,
@@ -11,73 +11,53 @@ import { DebtPerson } from "../types";
 
 interface DebtPersonState {
   data: DebtPerson[];
+  loaded: boolean;
   loading: boolean;
   error: string | null;
-  fetchData: () => Promise<void>;
-  createItem: (payload: { name: string }) => Promise<void>;
-  updateItem: (id: string, payload: { name: string }) => Promise<void>;
-  removeItem: (id: string) => Promise<void>;
+  fetch: () => Promise<void>;
+  create: (payload: { name: string }) => Promise<DebtPerson>;
+  update: (id: string, payload: { name: string }) => Promise<DebtPerson>;
+  remove: (id: string) => Promise<void>;
 }
 
 export const useDebtPersonStore = create<DebtPersonState>((set) => ({
   data: [],
+  loaded: false,
   loading: false,
   error: null,
-  fetchData: async () => {
+  fetch: async () => {
+    set({ loading: true, error: null });
     try {
-      set({ loading: true, error: null });
       const data = await fetchDebtPersons();
-      set({ data, loading: false });
+      set({ data, loaded: true, loading: false });
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể tải người công nợ")
-      });
+      set({ loading: false, error: getApiErrorMessage(error, "Không thể tải danh sách người") });
     }
   },
-  createItem: async (payload) => {
+  create: async (payload) => {
     try {
-      set({ loading: true, error: null });
       const item = await createDebtPerson(payload);
-      set((state) => ({ data: [item, ...state.data], loading: false }));
+      set((state) => ({ data: [item, ...state.data] }));
+      return item;
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể tạo người công nợ")
-      });
-      throw error;
+      throw toAppError(error, "Không thể thêm người");
     }
   },
-  updateItem: async (id, payload) => {
+  update: async (id, payload) => {
     try {
-      set({ loading: true, error: null });
       const item = await updateDebtPerson(id, payload);
-      set((state) => ({
-        data: state.data.map((entry) => (entry._id === id ? item : entry)),
-        loading: false
-      }));
+      set((state) => ({ data: state.data.map((entry) => (entry._id === id ? item : entry)) }));
+      return item;
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể cập nhật người công nợ")
-      });
-      throw error;
+      throw toAppError(error, "Không thể cập nhật người");
     }
   },
-  removeItem: async (id) => {
+  remove: async (id) => {
     try {
-      set({ loading: true, error: null });
       await deleteDebtPerson(id);
-      set((state) => ({
-        data: state.data.filter((entry) => entry._id !== id),
-        loading: false
-      }));
+      set((state) => ({ data: state.data.filter((entry) => entry._id !== id) }));
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể xóa người công nợ")
-      });
-      throw error;
+      throw toAppError(error, "Không thể xóa người");
     }
   }
 }));

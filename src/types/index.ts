@@ -56,3 +56,45 @@ export interface BalanceAdjustResult {
   newBalance: number;
   transaction: Transaction | null;
 }
+
+export interface FundEntry {
+  _id: string;
+  /** Dương = nạp vào quỹ, âm = rút ra. */
+  amount: number;
+  date: string;
+  note?: string;
+  createdAt?: string;
+}
+
+export type FundKind = "saving" | "budget";
+
+export interface Fund {
+  _id: string;
+  name: string;
+  /** saving = quỹ tiết kiệm; budget = ngân sách chi mỗi tháng (targetAmount = hạn mức). */
+  kind?: FundKind;
+  categoryIds?: string[];
+  icon: string;
+  color: string;
+  targetAmount: number;
+  targetDate: string | null;
+  allocationPercent: number;
+  note?: string;
+  archived?: boolean;
+  balance: number;
+  entries: FundEntry[];
+  createdAt?: string;
+}
+
+export interface FundPayload {
+  name: string;
+  kind: FundKind;
+  categoryIds: string[];
+  icon: string;
+  color: string;
+  targetAmount: number;
+  targetDate: string | null;
+  allocationPercent: number;
+  note: string;
+  archived?: boolean;
+}

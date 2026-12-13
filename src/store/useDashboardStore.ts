@@ -1,56 +1,55 @@
 import { create } from "zustand";
 
+import { getApiErrorMessage, toAppError } from "../api/client";
 import { adjustBalance, getDashboard } from "../api/dashboard";
-import { getApiErrorMessage } from "../api/client";
 import { BalanceAdjustResult, DashboardSummary } from "../types";
+import { getTodayISODate, isSameMonthYear, MonthYear } from "../utils/date";
 
 interface DashboardState {
   data: DashboardSummary | null;
-  month: number | null;
-  year: number | null;
+  period: MonthYear | null;
   loading: boolean;
   error: string | null;
-  fetchData: (year: number, month: number) => Promise<void>;
-  adjust: (amount: number, date?: string) => Promise<BalanceAdjustResult>;
+  fetch: (period: MonthYear) => Promise<void>;
+  adjust: (target: number) => Promise<BalanceAdjustResult>;
 }
+
+let latestRequest = 0;
 
 export const useDashboardStore = create<DashboardState>((set, get) => ({
   data: null,
-  month: null,
-  year: null,
+  period: null,
   loading: false,
   error: null,
-  fetchData: async (year, month) => {
+  fetch: async (period) => {
+    const requestId = ++latestRequest;
+    const current = get().period;
+    const samePeriod = current ? isSameMonthYear(current, period) : false;
+
+    set({ loading: true, error: null, period, data: samePeriod ? get().data : null });
+
     try {
-      set({ loading: true, error: null, year, month });
-      const data = await getDashboard(year, month);
-      set({ data, loading: false });
+      const data = await getDashboard(period.year, period.month);
+      if (requestId === latestRequest) {
+        set({ data, loading: false });
+      }
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể tải tổng quan")
-      });
+      if (requestId === latestRequest) {
+        set({ loading: false, error: getApiErrorMessage(error, "Không thể tải tổng quan") });
+      }
     }
   },
-  adjust: async (amount, date) => {
+  adjust: async (target) => {
     try {
-      set({ loading: true, error: null });
-      const result = await adjustBalance(amount, date);
-
-      const { year, month } = get();
-      if (year && month) {
-        await get().fetchData(year, month);
-      } else {
-        set({ loading: false });
+      // Gửi ngày theo giờ máy để tránh lệch sang ngày hôm trước do server dùng UTC.
+      const result = await adjustBalance(target, getTodayISODate());
+      const period = get().period;
+      if (period) {
+        void get().fetch(period);
       }
-
       return result;
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể cân bằng số dư")
-      });
-      throw error;
+      throw toAppError(error, "Không thể cân bằng số dư");
     }
   }
 }));

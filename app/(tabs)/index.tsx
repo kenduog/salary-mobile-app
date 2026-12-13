@@ -1,384 +1,394 @@
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useState } from "react";
-import { DimensionValue, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { AppButton } from "@/src/components/AppButton";
-import { AppCard } from "@/src/components/AppCard";
-import { BalanceAdjustDialog } from "@/src/components/BalanceAdjustDialog";
-import { FilterMonthYear } from "@/src/components/FilterMonthYear";
-import { LoadingView } from "@/src/components/LoadingView";
-import { MoneyText } from "@/src/components/MoneyText";
-import { SectionTitle } from "@/src/components/SectionTitle";
-import { colors } from "@/src/constants/colors";
-import { useDashboard } from "@/src/hooks/useDashboard";
-import { useTransactions } from "@/src/hooks/useTransactions";
-import { getCurrentMonthYear } from "@/src/utils/date";
-import { showError, showSuccess } from "@/src/utils/toast";
+import { BalanceAdjustSheet } from "@/src/components/BalanceAdjustSheet";
+import { TransactionRow } from "@/src/components/TransactionRow";
+import { Card } from "@/src/components/ui/Card";
+import { EmptyState } from "@/src/components/ui/EmptyState";
+import { ErrorBanner } from "@/src/components/ui/ErrorBanner";
+import { IconButton } from "@/src/components/ui/IconButton";
+import { ListGroup } from "@/src/components/ui/ListGroup";
+import { LoadingView } from "@/src/components/ui/LoadingView";
+import { MoneyText } from "@/src/components/ui/MoneyText";
+import { MonthSwitcher } from "@/src/components/ui/MonthSwitcher";
+import { ProgressBar } from "@/src/components/ui/ProgressBar";
+import { Screen } from "@/src/components/ui/Screen";
+import { SectionHeader } from "@/src/components/ui/SectionHeader";
+import { useFocusFetch } from "@/src/hooks/useFocusFetch";
+import { useRefreshing } from "@/src/hooks/useRefreshing";
+import { useDashboardStore } from "@/src/store/useDashboardStore";
+import { useTransactionStore } from "@/src/store/useTransactionStore";
+import { colors, radius, spacing } from "@/src/theme";
+import { getCurrentMonthYear, MonthYear } from "@/src/utils/date";
+import { formatMoney, formatSignedMoney } from "@/src/utils/money";
+import { errorMessage, showError, showSuccess } from "@/src/utils/toast";
+import { sortNewestFirst, summarize } from "@/src/utils/transactions";
 
 export default function DashboardScreen() {
-  const [filter, setFilter] = useState(getCurrentMonthYear());
+  const [period, setPeriod] = useState<MonthYear>(getCurrentMonthYear);
   const [adjustVisible, setAdjustVisible] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
-  const { data, loading, error, adjust } = useDashboard(filter.month, filter.year);
-  const { data: transactions, fetchData: refetchTransactions } = useTransactions(
-    filter.month,
-    filter.year
-  );
-  const transactionItems = Array.isArray(transactions) ? transactions : [];
 
-  const handleAdjust = (target: number) => {
-    setAdjusting(true);
-    void adjust(target)
-      .then((result) => {
-        setAdjustVisible(false);
-        void refetchTransactions(filter.year, filter.month);
-        showSuccess(
-          result.adjustment === 0
-            ? "Số dư đã khớp, không cần điều chỉnh"
-            : "Đã cân bằng số dư"
-        );
-      })
-      .catch((adjustError) =>
-        showError(adjustError instanceof Error ? adjustError.message : "Không thể cân bằng số dư")
-      )
-      .finally(() => setAdjusting(false));
+  const data = useDashboardStore((state) => state.data);
+  const loading = useDashboardStore((state) => state.loading);
+  const error = useDashboardStore((state) => state.error);
+  const fetchDashboard = useDashboardStore((state) => state.fetch);
+  const adjust = useDashboardStore((state) => state.adjust);
+  const transactions = useTransactionStore((state) => state.items);
+  const fetchTransactions = useTransactionStore((state) => state.fetch);
+
+  const load = useFocusFetch(
+    () => Promise.all([fetchDashboard(period), fetchTransactions(period)]),
+    [period.month, period.year]
+  );
+  const { refreshing, onRefresh } = useRefreshing(load);
+
+  const local = summarize(transactions);
+  const income = data?.totalIncome ?? local.income;
+  const expense = data?.totalExpense ?? local.expense;
+  const spentRatio = income > 0 ? expense / income : expense > 0 ? 1 : 0;
+  const recent = sortNewestFirst(transactions).slice(0, 5);
+
+  const handleAdjust = async (target: number) => {
+    try {
+      setAdjusting(true);
+      const result = await adjust(target);
+      setAdjustVisible(false);
+      void fetchTransactions(period);
+      showSuccess(result.adjustment === 0 ? "Số dư đã khớp" : "Đã cân bằng số dư");
+    } catch (adjustError) {
+      showError(errorMessage(adjustError, "Không thể cân bằng số dư"));
+    } finally {
+      setAdjusting(false);
+    }
   };
 
-  const chartIncome =
-    data?.totalIncome ??
-    transactionItems
-      .filter((item) => item.categoryId.type === "income")
-      .reduce((total, item) => total + item.amount, 0);
-  const chartExpense =
-    data?.totalExpense ??
-    transactionItems
-      .filter((item) => item.categoryId.type === "expense")
-      .reduce((total, item) => total + item.amount, 0);
-  const chartTotal = Math.max(chartIncome + chartExpense, 1);
-
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <SectionTitle
-        title="Tổng quan tài chính"
-        subtitle={`Tháng ${filter.month} năm ${filter.year}`}
-      />
+    <Screen
+      title="Tổng quan"
+      subtitle="Quản lý thu chi cá nhân"
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      right={
+        <IconButton
+          icon="add"
+          accessibilityLabel="Thêm giao dịch"
+          color={colors.white}
+          background={colors.primary}
+          onPress={() => router.push("/transactions/create")}
+        />
+      }
+    >
+      <MonthSwitcher value={period} onChange={setPeriod} />
 
-      <FilterMonthYear
-        month={filter.month}
-        year={filter.year}
-        onChange={(month, year) => setFilter({ month, year })}
-      />
+      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {loading && !data ? <LoadingView /> : null}
-
-      <AppCard style={styles.balanceCard}>
-        <View style={styles.balanceHeader}>
-          <View>
-            <Text style={styles.cardLabel}>Số dư hiện tại</Text>
-            <Text style={styles.cardHint}>Số dư đầu kỳ cộng dồn thu chi</Text>
+      <View style={styles.hero}>
+        <View style={styles.heroTop}>
+          <Text style={styles.heroLabel}>Số dư hiện tại</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAdjustVisible(true)}
+            style={({ pressed }) => [styles.adjustButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="sync" size={14} color={colors.white} />
+            <Text style={styles.adjustText}>Cân bằng</Text>
+          </Pressable>
+        </View>
+        {loading && !data ? (
+          <View style={styles.heroLoading}>
+            <LoadingView />
           </View>
-          <View style={styles.balanceIcon}>
-            <Ionicons name="wallet-outline" size={20} color={colors.primary} />
+        ) : (
+          <MoneyText value={data?.cumulativeBalance ?? 0} style={styles.heroValue} />
+        )}
+        <View style={styles.heroRow}>
+          <View style={styles.heroCell}>
+            <Text style={styles.heroCellLabel}>Đầu kỳ</Text>
+            <Text style={styles.heroCellValue} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(data?.openingBalance ?? 0)} đ
+            </Text>
+          </View>
+          <View style={styles.heroDivider} />
+          <View style={styles.heroCell}>
+            <Text style={styles.heroCellLabel}>Trong tháng</Text>
+            <Text style={styles.heroCellValue} numberOfLines={1} adjustsFontSizeToFit>
+              {formatSignedMoney(data?.balance ?? income - expense)} đ
+            </Text>
           </View>
         </View>
-        <MoneyText value={data?.cumulativeBalance ?? 0} style={styles.balanceValue} />
-        <View style={styles.balanceBreakdown}>
-          <BalanceLine title="Số dư đầu kỳ" value={data?.openingBalance ?? 0} />
-          <BalanceLine title="Cân đối tháng" value={data?.balance ?? 0} />
-        </View>
-        <AppButton
-          title="Cân bằng số dư"
-          icon="sync-outline"
-          variant="secondary"
-          onPress={() => setAdjustVisible(true)}
-        />
-      </AppCard>
-
-      <View style={styles.grid}>
-        <MetricCard
-          title="Tổng thu"
-          value={data?.totalIncome ?? 0}
-          tone="income"
-          icon="trending-up-outline"
-        />
-        <MetricCard
-          title="Tổng chi"
-          value={data?.totalExpense ?? 0}
-          tone="expense"
-          icon="trending-down-outline"
-        />
       </View>
 
-      <AppCard style={styles.chartCard}>
-        <View style={styles.chartHeader}>
-          <Text style={styles.chartTitle}>Biểu đồ thu chi</Text>
-          <Text style={styles.chartSubtitle}>Trong tháng {filter.month}</Text>
-        </View>
-        <ChartRow
-          label="Thu"
-          value={chartIncome}
-          color={colors.income}
-          softColor={colors.incomeSoft}
-          percent={(chartIncome / chartTotal) * 100}
-        />
-        <ChartRow
-          label="Chi"
-          value={chartExpense}
-          color={colors.expense}
-          softColor={colors.expenseSoft}
-          percent={(chartExpense / chartTotal) * 100}
-        />
-      </AppCard>
+      <View style={styles.tiles}>
+        <StatTile label="Thu" value={income} icon="arrow-down" tone="income" />
+        <StatTile label="Chi" value={expense} icon="arrow-up" tone="expense" />
+      </View>
 
-      <AppCard style={styles.debtCard}>
-        <Text style={styles.chartTitle}>Công nợ</Text>
-        <DebtLine title="Người khác nợ bạn" value={data?.totalPeopleOweYou ?? 0} tone="income" />
-        <DebtLine title="Bạn nợ người khác" value={data?.totalYouOweOthers ?? 0} tone="expense" />
-        <DebtLine title="Chênh lệch công nợ" value={data?.debtNet ?? 0} tone="neutral" />
-      </AppCard>
+      {income > 0 || expense > 0 ? (
+        <Card style={styles.ratioCard}>
+          <View style={styles.ratioHeader}>
+            <Text style={styles.ratioTitle}>Tỷ lệ chi tiêu</Text>
+            <Text style={[styles.ratioValue, spentRatio > 1 && { color: colors.expense }]}>
+              {income > 0 ? `${Math.round(spentRatio * 100)}% thu nhập` : "Chưa có thu nhập"}
+            </Text>
+          </View>
+          <ProgressBar
+            progress={spentRatio}
+            color={spentRatio > 0.9 ? colors.expense : spentRatio > 0.7 ? colors.warning : colors.primary}
+            track={colors.surfaceMuted}
+            height={10}
+          />
+          <Text style={styles.ratioHint}>
+            {spentRatio > 1
+              ? `Chi vượt thu ${formatMoney(expense - income)} đ`
+              : `Còn dư ${formatMoney(income - expense)} đ trong tháng`}
+          </Text>
+        </Card>
+      ) : null}
 
-      <BalanceAdjustDialog
+      <SectionHeader
+        title="Giao dịch gần đây"
+        right={
+          <Pressable accessibilityRole="button" onPress={() => router.navigate("/transactions")} hitSlop={8}>
+            <Text style={styles.link}>Xem tất cả</Text>
+          </Pressable>
+        }
+      />
+      {recent.length ? (
+        <ListGroup>
+          {recent.map((item) => (
+            <TransactionRow
+              key={item._id}
+              item={item}
+              showDate
+              onPress={() => router.push({ pathname: "/transactions/[id]", params: { id: item._id } })}
+            />
+          ))}
+        </ListGroup>
+      ) : (
+        <Card>
+          <EmptyState
+            icon="receipt-outline"
+            title="Chưa có giao dịch"
+            description="Ghi lại khoản thu chi đầu tiên của tháng."
+            actionTitle="Thêm giao dịch"
+            onAction={() => router.push("/transactions/create")}
+          />
+        </Card>
+      )}
+
+      <SectionHeader title="Công nợ" />
+      <Pressable accessibilityRole="button" onPress={() => router.navigate("/debts")}>
+        {({ pressed }) => (
+          <Card style={[styles.debtCard, pressed && styles.pressedCard]}>
+            <DebtLine label="Người khác nợ bạn" value={data?.totalPeopleOweYou ?? 0} tone="income" />
+            <DebtLine label="Bạn nợ người khác" value={data?.totalYouOweOthers ?? 0} tone="expense" />
+            <View style={styles.debtDivider} />
+            <DebtLine label="Chênh lệch" value={data?.debtNet ?? 0} tone="neutral" bold />
+          </Card>
+        )}
+      </Pressable>
+
+      <BalanceAdjustSheet
         visible={adjustVisible}
-        currentBalance={data?.cumulativeBalance ?? 0}
         submitting={adjusting}
-        onConfirm={handleAdjust}
+        onConfirm={(target) => void handleAdjust(target)}
         onClose={() => setAdjustVisible(false)}
       />
-    </ScrollView>
+    </Screen>
   );
 }
 
-interface MetricCardProps {
-  title: string;
-  value: number;
-  tone: "income" | "expense";
-  icon: keyof typeof Ionicons.glyphMap;
-}
-
-function MetricCard({ title, value, tone, icon }: MetricCardProps) {
-  const color = tone === "income" ? colors.income : colors.expense;
-  const softColor = tone === "income" ? colors.incomeSoft : colors.expenseSoft;
-
-  return (
-    <AppCard style={styles.metricCard}>
-      <View style={styles.metricHeader}>
-        <Text style={styles.metricTitle}>{title}</Text>
-        <View style={[styles.metricIcon, { backgroundColor: softColor }]}>
-          <Ionicons name={icon} size={16} color={color} />
-        </View>
-      </View>
-      <MoneyText value={value} variant={tone} style={styles.metricValue} />
-    </AppCard>
-  );
-}
-
-interface ChartRowProps {
+function StatTile({
+  label,
+  value,
+  icon,
+  tone
+}: {
   label: string;
   value: number;
-  color: string;
-  softColor: string;
-  percent: number;
-}
-
-function ChartRow({ label, value, color, softColor, percent }: ChartRowProps) {
-  const width = `${Math.max(percent, value > 0 ? 6 : 0)}%` as DimensionValue;
-
+  icon: "arrow-down" | "arrow-up";
+  tone: "income" | "expense";
+}) {
+  const color = tone === "income" ? colors.income : colors.expense;
+  const soft = tone === "income" ? colors.incomeSoft : colors.expenseSoft;
   return (
-    <View style={styles.chartRow}>
-      <View style={styles.chartRowHeader}>
-        <Text style={styles.chartLabel}>{label}</Text>
-        <MoneyText value={value} style={[styles.chartValue, { color }]} />
+    <Card style={styles.tile}>
+      <View style={[styles.tileIcon, { backgroundColor: soft }]}>
+        <Ionicons name={icon} size={16} color={color} />
       </View>
-      <View style={[styles.track, { backgroundColor: softColor }]}>
-        <View style={[styles.bar, { backgroundColor: color, width }]} />
-      </View>
-    </View>
+      <Text style={styles.tileLabel}>{label}</Text>
+      <MoneyText value={value} tone={tone} style={styles.tileValue} />
+    </Card>
   );
 }
 
-interface BalanceLineProps {
-  title: string;
-  value: number;
-}
-
-function BalanceLine({ title, value }: BalanceLineProps) {
-  return (
-    <View style={styles.balanceLine}>
-      <Text style={styles.balanceLineTitle}>{title}</Text>
-      <MoneyText value={value} style={styles.balanceLineValue} />
-    </View>
-  );
-}
-
-interface DebtLineProps {
-  title: string;
+function DebtLine({
+  label,
+  value,
+  tone,
+  bold
+}: {
+  label: string;
   value: number;
   tone: "income" | "expense" | "neutral";
-}
-
-function DebtLine({ title, value, tone }: DebtLineProps) {
+  bold?: boolean;
+}) {
   return (
     <View style={styles.debtLine}>
-      <Text style={styles.debtTitle}>{title}</Text>
-      <MoneyText value={value} variant={tone} style={styles.debtValue} />
+      <Text style={[styles.debtLabel, bold && styles.debtLabelBold]}>{label}</Text>
+      <MoneyText value={value} tone={tone} style={styles.debtValue} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: 16,
-    padding: 16,
-    paddingBottom: 32
+  hero: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.xl,
+    gap: spacing.md,
+    padding: spacing.xl
   },
-  error: {
-    color: colors.danger,
-    fontSize: 14
-  },
-  balanceCard: {
-    gap: 18,
-    padding: 18
-  },
-  balanceHeader: {
+  heroTop: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 12,
     justifyContent: "space-between"
   },
-  balanceIcon: {
-    alignItems: "center",
-    backgroundColor: colors.primarySoft,
-    borderRadius: 8,
-    height: 40,
-    justifyContent: "center",
-    width: 40
-  },
-  cardLabel: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: "800"
-  },
-  cardHint: {
-    color: colors.muted,
-    fontSize: 13,
-    marginTop: 3
-  },
-  balanceValue: {
-    fontSize: 32
-  },
-  balanceBreakdown: {
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-    gap: 10,
-    paddingTop: 14
-  },
-  balanceLine: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 12,
-    justifyContent: "space-between"
-  },
-  balanceLineTitle: {
-    color: colors.muted,
+  heroLabel: {
+    color: "rgba(255,255,255,0.8)",
     fontSize: 14,
     fontWeight: "700"
   },
-  balanceLineValue: {
-    fontSize: 16
-  },
-  grid: {
-    flexDirection: "row",
-    gap: 12
-  },
-  metricCard: {
-    flex: 1,
-    gap: 18,
-    minHeight: 118
-  },
-  metricHeader: {
-    alignItems: "flex-start",
-    flexDirection: "row",
-    gap: 8,
-    justifyContent: "space-between"
-  },
-  metricTitle: {
-    color: colors.muted,
-    flex: 1,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase"
-  },
-  metricIcon: {
+  adjustButton: {
     alignItems: "center",
-    borderRadius: 8,
-    flexShrink: 0,
-    height: 32,
-    justifyContent: "center",
-    width: 32
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderRadius: radius.pill,
+    flexDirection: "row",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6
   },
-  metricValue: {
-    fontSize: 24
+  adjustText: {
+    color: colors.white,
+    fontSize: 13,
+    fontWeight: "700"
   },
-  chartCard: {
-    gap: 18
+  pressed: {
+    opacity: 0.7
   },
-  chartHeader: {
-    gap: 3
+  heroLoading: {
+    height: 44,
+    justifyContent: "center"
   },
-  chartTitle: {
-    color: colors.text,
-    fontSize: 17,
+  heroValue: {
+    color: colors.white,
+    fontSize: 34,
     fontWeight: "800"
   },
-  chartSubtitle: {
+  heroRow: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: radius.md,
+    flexDirection: "row",
+    padding: spacing.md
+  },
+  heroCell: {
+    flex: 1,
+    gap: 2
+  },
+  heroDivider: {
+    backgroundColor: "rgba(255,255,255,0.25)",
+    marginHorizontal: spacing.md,
+    width: StyleSheet.hairlineWidth
+  },
+  heroCellLabel: {
+    color: "rgba(255,255,255,0.75)",
+    fontSize: 12,
+    fontWeight: "600"
+  },
+  heroCellValue: {
+    color: colors.white,
+    fontSize: 15,
+    fontWeight: "700"
+  },
+  tiles: {
+    flexDirection: "row",
+    gap: spacing.md
+  },
+  tile: {
+    flex: 1,
+    gap: 6
+  },
+  tileIcon: {
+    alignItems: "center",
+    borderRadius: 10,
+    height: 30,
+    justifyContent: "center",
+    width: 30
+  },
+  tileLabel: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  tileValue: {
+    fontSize: 19
+  },
+  ratioCard: {
+    gap: spacing.sm
+  },
+  ratioHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between"
+  },
+  ratioTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "700"
+  },
+  ratioValue: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  ratioHint: {
     color: colors.muted,
     fontSize: 13
   },
-  chartRow: {
-    gap: 8
-  },
-  chartRowHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between"
-  },
-  chartLabel: {
-    color: colors.text,
+  link: {
+    color: colors.primary,
     fontSize: 14,
     fontWeight: "700"
   },
-  chartValue: {
-    fontSize: 15
-  },
-  track: {
-    borderRadius: 999,
-    height: 12,
-    overflow: "hidden"
-  },
-  bar: {
-    borderRadius: 999,
-    height: "100%"
-  },
   debtCard: {
-    gap: 14
+    gap: spacing.md
+  },
+  pressedCard: {
+    opacity: 0.85
   },
   debtLine: {
     alignItems: "center",
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
     flexDirection: "row",
-    gap: 12,
-    justifyContent: "space-between",
-    paddingTop: 12
+    gap: spacing.md,
+    justifyContent: "space-between"
   },
-  debtTitle: {
-    color: colors.muted,
+  debtLabel: {
+    color: colors.textSecondary,
     flex: 1,
-    fontSize: 14,
+    fontSize: 15
+  },
+  debtLabelBold: {
+    color: colors.text,
     fontWeight: "700"
   },
   debtValue: {
-    fontSize: 16
+    fontSize: 16,
+    maxWidth: "50%"
+  },
+  debtDivider: {
+    backgroundColor: colors.border,
+    height: StyleSheet.hairlineWidth
   }
 });

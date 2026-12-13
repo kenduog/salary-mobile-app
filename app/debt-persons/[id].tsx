@@ -1,136 +1,59 @@
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
 
-import { AppButton } from "@/src/components/AppButton";
-import { AppInput } from "@/src/components/AppInput";
-import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
-import { LoadingView } from "@/src/components/LoadingView";
-import { SectionTitle } from "@/src/components/SectionTitle";
-import { colors } from "@/src/constants/colors";
-import { useDebtPersons } from "@/src/hooks/useDebtPersons";
-import { showError, showSuccess } from "@/src/utils/toast";
-import { debtPersonSchema } from "@/src/validations/debtPerson.schema";
+import { PersonForm } from "@/src/components/forms/NameForm";
+import { NotFound } from "@/src/components/NotFound";
+import { useFocusFetch } from "@/src/hooks/useFocusFetch";
+import { useDebtPersonStore } from "@/src/store/useDebtPersonStore";
+import { useDebtStore } from "@/src/store/useDebtStore";
+import { firstParam } from "@/src/utils/params";
+import { confirmDestructive, errorMessage, showError, showSuccess } from "@/src/utils/toast";
 
-export default function DebtPersonDetailScreen() {
-  const params = useLocalSearchParams<{ id: string | string[] }>();
-  const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const { data, loading, updateItem, removeItem } = useDebtPersons();
-  const personItems = Array.isArray(data) ? data : [];
-  const item = personItems.find((entry) => entry._id === id);
+export default function EditDebtPersonScreen() {
+  const id = firstParam(useLocalSearchParams<{ id: string }>().id) ?? "";
+  const item = useDebtPersonStore((state) => state.data.find((entry) => entry._id === id));
+  const loaded = useDebtPersonStore((state) => state.loaded);
+  const loading = useDebtPersonStore((state) => state.loading);
+  const fetch = useDebtPersonStore((state) => state.fetch);
+  const update = useDebtPersonStore((state) => state.update);
+  const remove = useDebtPersonStore((state) => state.remove);
+  const fetchDebts = useDebtStore((state) => state.fetch);
 
-  const { control, handleSubmit, reset, formState } = useForm<any>({
-    resolver: zodResolver(debtPersonSchema),
-    defaultValues: {
-      name: ""
-    }
-  });
-
-  useEffect(() => {
-    if (item) {
-      reset({
-        name: item.name
-      });
-    }
-  }, [item, reset]);
-
-  const onSubmit = handleSubmit(async (values) => {
-    if (!id) {
-      return;
-    }
-
-    try {
-      await updateItem(id, values);
-      showSuccess("Đã cập nhật người công nợ");
-      router.back();
-    } catch (error) {
-      showError(error instanceof Error ? error.message : "Không thể cập nhật người công nợ");
-    }
-  });
-
-  const onDelete = () => {
-    if (!id) {
-      return;
-    }
-
-    Alert.alert("Xóa người công nợ", "Bạn có chắc muốn xóa người này?", [
-      { text: "Hủy", style: "cancel" },
-      {
-        text: "Xóa",
-        style: "destructive",
-        onPress: () => {
-          void removeItem(id)
-            .then(() => {
-              showSuccess("Đã xóa người công nợ");
-              router.back();
-            })
-            .catch((error) =>
-              showError(error instanceof Error ? error.message : "Không thể xóa người công nợ")
-            );
-        }
-      }
-    ]);
-  };
-
-  if (loading && !item) {
-    return <LoadingView />;
-  }
+  useFocusFetch(() => (loaded ? Promise.resolve() : fetch()), []);
 
   if (!item) {
-    return (
-      <View style={styles.emptyWrap}>
-        <Text style={styles.emptyText}>Không tìm thấy người công nợ cần sửa.</Text>
-      </View>
-    );
+    return <NotFound loading={loading || !loaded} title="Không tìm thấy người này" />;
   }
 
   return (
-    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
-      <SectionTitle
-        title="Sửa người công nợ"
-        subtitle="Cập nhật thông tin người được gắn cho công nợ"
-      />
-
-      <Controller
-        control={control}
-        name="name"
-        render={({ field }) => (
-          <AppInput
-            label="Tên người"
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
-            value={field.value}
-            error={formState.errors.name?.message as string | undefined}
-          />
-        )}
-      />
-
-      <AppButton
-        title="Cập nhật"
-        icon="checkmark-circle-outline"
-        onPress={onSubmit}
-        disabled={formState.isSubmitting}
-      />
-      <AppButton title="Xóa người" icon="trash-outline" variant="danger" onPress={onDelete} />
-    </KeyboardAwareScrollView>
+    <PersonForm
+      key={item._id}
+      initialName={item.name}
+      submitLabel="Cập nhật"
+      onDelete={() =>
+        confirmDestructive({
+          title: `Xóa "${item.name}"?`,
+          message: "Không thể xóa người đang có công nợ.",
+          onConfirm: () => {
+            remove(item._id)
+              .then(() => {
+                showSuccess("Đã xóa");
+                router.back();
+              })
+              .catch((error) => showError(errorMessage(error, "Không thể xóa người")));
+          }
+        })
+      }
+      onSubmit={async (values) => {
+        try {
+          await update(item._id, values);
+          // Tên người hiển thị trong công nợ → tải lại để đồng bộ.
+          void fetchDebts();
+          showSuccess("Đã cập nhật");
+          router.back();
+        } catch (error) {
+          showError(errorMessage(error, "Không thể cập nhật"));
+        }
+      }}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    gap: 16,
-    padding: 16,
-    paddingBottom: 32
-  },
-  emptyWrap: {
-    alignItems: "center",
-    flex: 1,
-    justifyContent: "center",
-    padding: 24
-  },
-  emptyText: {
-    color: colors.muted
-  }
-});

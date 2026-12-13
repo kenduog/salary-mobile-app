@@ -1,6 +1,8 @@
+import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { colors } from "../constants/colors";
+import { colors, radius } from "../theme";
+import { hapticSelection } from "../utils/haptics";
 import { formatCompactMoney } from "../utils/money";
 
 export interface BarGroup {
@@ -12,55 +14,60 @@ export interface BarGroup {
 
 interface GroupedBarChartProps {
   data: BarGroup[];
-  selectedKey?: string;
+  selectedKey?: string | null;
   onSelect?: (key: string) => void;
 }
 
-const PLOT_HEIGHT = 180;
-const GROUP_WIDTH = 52;
+const PLOT_HEIGHT = 170;
+const GROUP_WIDTH = 46;
 const GRID_LINES = 4;
 
 export function GroupedBarChart({ data, selectedKey, onSelect }: GroupedBarChartProps) {
-  const maxValue = Math.max(
-    1,
-    ...data.map((group) => Math.max(group.income, group.expense))
-  );
+  const scrollRef = useRef<ScrollView>(null);
+  const maxValue = Math.max(1, ...data.map((group) => Math.max(group.income, group.expense)));
+  const gridValues = Array.from({ length: GRID_LINES + 1 }, (_, index) => maxValue * (1 - index / GRID_LINES));
 
-  const gridValues = Array.from({ length: GRID_LINES + 1 }, (_, index) => {
-    const ratio = 1 - index / GRID_LINES;
-    return Math.round(maxValue * ratio);
-  });
+  // Cuộn tới cột đang chọn (vd. tháng hiện tại ở cuối năm).
+  const selectedIndex = data.findIndex((group) => group.key === selectedKey);
+  useEffect(() => {
+    if (selectedIndex > 3) {
+      const timer = setTimeout(() => {
+        scrollRef.current?.scrollTo({ x: (selectedIndex - 3) * GROUP_WIDTH, animated: false });
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [selectedIndex, data.length]);
 
   return (
     <View style={styles.container}>
       <View style={styles.axisColumn}>
         {gridValues.map((value, index) => (
           <Text key={`axis-${index}`} style={styles.axisLabel} numberOfLines={1}>
-            {formatCompactMoney(value)}
+            {formatCompactMoney(Math.round(value))}
           </Text>
         ))}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll}>
+      <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false} style={styles.scroll}>
         <View>
           <View style={styles.plot}>
             {gridValues.map((_, index) => (
-              <View
-                key={`grid-${index}`}
-                style={[styles.gridLine, { top: (index / GRID_LINES) * PLOT_HEIGHT }]}
-              />
+              <View key={`grid-${index}`} style={[styles.gridLine, { top: (index / GRID_LINES) * PLOT_HEIGHT }]} />
             ))}
-
             {data.map((group) => {
-              const isSelected = group.key === selectedKey;
+              const selected = group.key === selectedKey;
               const incomeHeight = (group.income / maxValue) * PLOT_HEIGHT;
               const expenseHeight = (group.expense / maxValue) * PLOT_HEIGHT;
-
               return (
                 <Pressable
                   key={group.key}
-                  style={[styles.group, isSelected && styles.groupSelected]}
-                  onPress={() => onSelect?.(group.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${group.label}: thu ${group.income}, chi ${group.expense}`}
+                  onPress={() => {
+                    hapticSelection();
+                    onSelect?.(group.key);
+                  }}
+                  style={[styles.group, selected && styles.groupSelected]}
                 >
                   <View style={styles.bars}>
                     <View
@@ -74,7 +81,6 @@ export function GroupedBarChart({ data, selectedKey, onSelect }: GroupedBarChart
               );
             })}
           </View>
-
           <View style={styles.labelRow}>
             {data.map((group) => (
               <Text
@@ -95,17 +101,18 @@ export function GroupedBarChart({ data, selectedKey, onSelect }: GroupedBarChart
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
-    gap: 8
+    gap: 6
   },
   axisColumn: {
-    height: PLOT_HEIGHT,
+    height: PLOT_HEIGHT + 6,
     justifyContent: "space-between",
+    marginTop: -6,
     width: 40
   },
   axisLabel: {
     color: colors.muted,
     fontSize: 10,
-    fontWeight: "700",
+    fontWeight: "600",
     textAlign: "right"
   },
   scroll: {
@@ -117,14 +124,14 @@ const styles = StyleSheet.create({
   },
   gridLine: {
     backgroundColor: colors.border,
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     left: 0,
     position: "absolute",
     right: 0
   },
   group: {
     alignItems: "center",
-    borderRadius: 8,
+    borderRadius: radius.sm,
     height: PLOT_HEIGHT,
     justifyContent: "flex-end",
     width: GROUP_WIDTH
@@ -135,13 +142,12 @@ const styles = StyleSheet.create({
   bars: {
     alignItems: "flex-end",
     flexDirection: "row",
-    gap: 4,
-    justifyContent: "center"
+    gap: 3
   },
   bar: {
     borderTopLeftRadius: 4,
     borderTopRightRadius: 4,
-    width: 14
+    width: 12
   },
   labelRow: {
     flexDirection: "row"
@@ -150,7 +156,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 11,
     fontWeight: "700",
-    paddingTop: 8,
+    paddingTop: 6,
     textAlign: "center",
     width: GROUP_WIDTH
   },

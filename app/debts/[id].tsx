@@ -1,224 +1,69 @@
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
 
-import { AppButton } from "@/src/components/AppButton";
-import { AppInput } from "@/src/components/AppInput";
-import { DatePickerField } from "@/src/components/DatePickerField";
-import { DebtPersonSelect } from "@/src/components/DebtPersonSelect";
-import { KeyboardAwareScrollView } from "@/src/components/KeyboardAwareScrollView";
-import { LoadingView } from "@/src/components/LoadingView";
-import { MoneyInput } from "@/src/components/MoneyInput";
-import { SectionTitle } from "@/src/components/SectionTitle";
-import { colors } from "@/src/constants/colors";
-import { useDebtPersons } from "@/src/hooks/useDebtPersons";
-import { useDebts } from "@/src/hooks/useDebts";
+import { DebtForm } from "@/src/components/forms/DebtForm";
+import { NotFound } from "@/src/components/NotFound";
+import { useFocusFetch } from "@/src/hooks/useFocusFetch";
+import { useDebtPersonStore } from "@/src/store/useDebtPersonStore";
+import { useDebtStore } from "@/src/store/useDebtStore";
 import { toISODate } from "@/src/utils/date";
-import { debtRoleLabel } from "@/src/utils/labels";
-import { showError, showSuccess } from "@/src/utils/toast";
-import { debtSchema } from "@/src/validations/debt.schema";
+import { debtPaid, debtPersonId, debtPersonName } from "@/src/utils/debts";
+import { formatMoney } from "@/src/utils/money";
+import { firstParam } from "@/src/utils/params";
+import { confirmDestructive, errorMessage, showError, showSuccess } from "@/src/utils/toast";
 
-export default function DebtDetailScreen() {
-  const params = useLocalSearchParams<{ id: string | string[] }>();
-  const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const { data: persons } = useDebtPersons();
-  const { data, loading, updateItem, removeItem } = useDebts();
-  const personItems = Array.isArray(persons) ? persons : [];
-  const debtItems = Array.isArray(data) ? data : [];
-  const item = debtItems.find((entry) => entry._id === id);
+export default function EditDebtScreen() {
+  const id = firstParam(useLocalSearchParams<{ id: string }>().id) ?? "";
+  const item = useDebtStore((state) => state.data.find((entry) => entry._id === id));
+  const loading = useDebtStore((state) => state.loading);
+  const error = useDebtStore((state) => state.error);
+  const loaded = useDebtStore((state) => state.loaded);
+  const fetchDebts = useDebtStore((state) => state.fetch);
+  const update = useDebtStore((state) => state.update);
+  const remove = useDebtStore((state) => state.remove);
+  const fetchPersons = useDebtPersonStore((state) => state.fetch);
 
-  const { control, handleSubmit, watch, setValue, reset, formState } = useForm<any>({
-    resolver: zodResolver(debtSchema),
-    defaultValues: {
-      personId: "",
-      role: "debtor",
-      amount: "",
-      debtDate: "",
-      note: ""
-    }
-  });
+  useFocusFetch(() => Promise.all([fetchPersons(), loaded ? Promise.resolve() : fetchDebts()]), []);
 
-  useEffect(() => {
-    if (item) {
-      reset({
-        personId: item.personId._id,
+  if (!item) {
+    return <NotFound loading={loading || !loaded} error={error} title="Không tìm thấy công nợ" onRetry={() => void fetchDebts()} />;
+  }
+
+  const onDelete = () =>
+    confirmDestructive({
+      title: "Xóa công nợ?",
+      message: `${debtPersonName(item)} · ${formatMoney(item.amount)} đ`,
+      onConfirm: () => {
+        remove(item._id)
+          .then(() => {
+            showSuccess("Đã xóa công nợ");
+            router.back();
+          })
+          .catch((removeError) => showError(errorMessage(removeError, "Không thể xóa công nợ")));
+      }
+    });
+
+  return (
+    <DebtForm
+      key={item._id}
+      submitLabel="Cập nhật"
+      paidAmount={debtPaid(item)}
+      initialValues={{
+        personId: debtPersonId(item),
         role: item.role,
         amount: String(item.amount),
         debtDate: toISODate(item.debtDate),
-        note: item.note || ""
-      });
-    }
-  }, [item, reset]);
-
-  const selectedRole = watch("role");
-
-  const onSubmit = handleSubmit(async (values) => {
-    if (!id) {
-      return;
-    }
-
-    try {
-      await updateItem(id, {
-        ...values,
-        amount: Number(values.amount)
-      });
-      showSuccess("Đã cập nhật công nợ");
-      router.back();
-    } catch (error) {
-      showError(error instanceof Error ? error.message : "Không thể cập nhật công nợ");
-    }
-  });
-
-  const onDelete = () => {
-    if (!id) {
-      return;
-    }
-
-    Alert.alert("Xóa công nợ", "Bạn có chắc muốn xóa công nợ này?", [
-      { text: "Hủy", style: "cancel" },
-      {
-        text: "Xóa",
-        style: "destructive",
-        onPress: () => {
-          void removeItem(id)
-            .then(() => {
-              showSuccess("Đã xóa công nợ");
-              router.back();
-            })
-            .catch((error) =>
-              showError(error instanceof Error ? error.message : "Không thể xóa công nợ")
-            );
+        note: item.note ?? ""
+      }}
+      onDelete={onDelete}
+      onSubmit={async (payload) => {
+        try {
+          await update(item._id, payload);
+          showSuccess("Đã cập nhật công nợ");
+          router.back();
+        } catch (updateError) {
+          showError(errorMessage(updateError, "Không thể cập nhật công nợ"));
         }
-      }
-    ]);
-  };
-
-  if (loading && !item) {
-    return <LoadingView />;
-  }
-
-  if (!item) {
-    return (
-      <View style={styles.emptyWrap}>
-        <Text style={styles.emptyText}>Không tìm thấy công nợ cần sửa.</Text>
-      </View>
-    );
-  }
-
-  return (
-    <KeyboardAwareScrollView contentContainerStyle={styles.content}>
-      <SectionTitle
-        title="Sửa công nợ"
-        subtitle="Cập nhật vai trò, người, ngày và số tiền công nợ"
-      />
-
-      <View style={styles.optionWrap}>
-        <Text style={styles.label}>Vai trò</Text>
-        <View style={styles.optionRow}>
-          <AppButton
-            title={debtRoleLabel.debtor}
-            variant={selectedRole === "debtor" ? "primary" : "secondary"}
-            onPress={() => setValue("role", "debtor")}
-            style={styles.optionButton}
-          />
-          <AppButton
-            title={debtRoleLabel.creditor}
-            variant={selectedRole === "creditor" ? "primary" : "secondary"}
-            onPress={() => setValue("role", "creditor")}
-            style={styles.optionButton}
-          />
-        </View>
-      </View>
-
-      <DebtPersonSelect
-        value={watch("personId")}
-        persons={personItems}
-        error={formState.errors.personId?.message as string | undefined}
-        onChange={(personId) => setValue("personId", personId, { shouldValidate: true })}
-      />
-
-      <Controller
-        control={control}
-        name="debtDate"
-        render={({ field }) => (
-          <DatePickerField
-            label="Ngày"
-            value={field.value}
-            onChange={field.onChange}
-            error={formState.errors.debtDate?.message as string | undefined}
-          />
-        )}
-      />
-
-      <Controller
-        control={control}
-        name="amount"
-        render={({ field }) => (
-          <MoneyInput
-            label="Số tiền"
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
-            value={String(field.value ?? "")}
-            error={formState.errors.amount?.message as string | undefined}
-          />
-        )}
-      />
-
-      <Controller
-        control={control}
-        name="note"
-        render={({ field }) => (
-          <AppInput
-            label="Ghi chú"
-            multiline
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
-            value={field.value}
-          />
-        )}
-      />
-
-      <AppButton
-        title="Cập nhật"
-        icon="checkmark-circle-outline"
-        onPress={onSubmit}
-        disabled={formState.isSubmitting}
-      />
-      <AppButton title="Xóa công nợ" icon="trash-outline" variant="danger" onPress={onDelete} />
-    </KeyboardAwareScrollView>
+      }}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    gap: 16,
-    padding: 16,
-    paddingBottom: 32
-  },
-  optionWrap: {
-    gap: 8
-  },
-  optionRow: {
-    flexDirection: "row",
-    gap: 12
-  },
-  optionButton: {
-    flex: 1
-  },
-  label: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: "600"
-  },
-  emptyWrap: {
-    alignItems: "center",
-    flex: 1,
-    justifyContent: "center",
-    padding: 24
-  },
-  emptyText: {
-    color: colors.muted
-  }
-});

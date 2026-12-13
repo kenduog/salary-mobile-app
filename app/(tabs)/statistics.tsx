@@ -1,227 +1,28 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useIsFocused } from "@react-navigation/native";
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { AppButton } from "@/src/components/AppButton";
-import { AppCard } from "@/src/components/AppCard";
-import { CategoryBreakdown } from "@/src/components/CategoryBreakdown";
-import { GroupedBarChart } from "@/src/components/GroupedBarChart";
-import { MoneyText } from "@/src/components/MoneyText";
-import { SectionTitle } from "@/src/components/SectionTitle";
-import { SummaryCard } from "@/src/components/SummaryCard";
+import { getApiErrorMessage } from "@/src/api/client";
 import { fetchTransactions } from "@/src/api/transactions";
-import { colors } from "@/src/constants/colors";
-import { Transaction } from "@/src/types";
-import { getCurrentMonthYear, getDaysInMonth, toISODate } from "@/src/utils/date";
+import { CategoryBreakdown } from "@/src/components/CategoryBreakdown";
+import { BarGroup, GroupedBarChart } from "@/src/components/GroupedBarChart";
+import { Card } from "@/src/components/ui/Card";
+import { ErrorBanner } from "@/src/components/ui/ErrorBanner";
+import { MoneyText } from "@/src/components/ui/MoneyText";
+import { MonthSwitcher } from "@/src/components/ui/MonthSwitcher";
+import { Screen } from "@/src/components/ui/Screen";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
+import { useFocusFetch } from "@/src/hooks/useFocusFetch";
+import { useRefreshing } from "@/src/hooks/useRefreshing";
+import { colors, spacing } from "@/src/theme";
+import { CategoryType, Transaction } from "@/src/types";
+import { getCurrentMonthYear, getDaysInMonth, MonthYear, toISODate } from "@/src/utils/date";
+import { formatMoney } from "@/src/utils/money";
+import { summarize } from "@/src/utils/transactions";
 
-type FilterMode = "year" | "month";
+type Mode = "year" | "month";
 
-interface StatPoint {
-  key: string;
-  label: string;
-  income: number;
-  expense: number;
+interface StatPoint extends BarGroup {
   net: number;
-}
-
-const months = Array.from({ length: 12 }, (_, index) => index + 1);
-
-export default function StatisticsScreen() {
-  const current = getCurrentMonthYear();
-  const isFocused = useIsFocused();
-  const [mode, setMode] = useState<FilterMode>("year");
-  const [year, setYear] = useState(current.year);
-  const [month, setMonth] = useState(current.month);
-  const [points, setPoints] = useState<StatPoint[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [breakdownType, setBreakdownType] = useState<"expense" | "income">("expense");
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isFocused) {
-      return;
-    }
-
-    let cancelled = false;
-
-    async function loadData() {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const result =
-          mode === "year"
-            ? await buildYearPoints(year)
-            : await buildMonthPoints(year, month);
-
-        if (!cancelled) {
-          setPoints(result.points);
-          setTransactions(result.transactions);
-          setSelectedKey(pickDefaultKey(result.points));
-        }
-      } catch (loadError) {
-        if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : "Không thể tải thống kê");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isFocused, mode, month, year]);
-
-  const totals = useMemo(() => {
-    const income = points.reduce((sum, point) => sum + point.income, 0);
-    const expense = points.reduce((sum, point) => sum + point.expense, 0);
-
-    return { income, expense, balance: income - expense };
-  }, [points]);
-
-  const selectedPoint = points.find((point) => point.key === selectedKey) ?? null;
-
-  const title = mode === "year" ? `Năm ${year}` : `T${month} năm ${year}`;
-
-  return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.pageHeader}>
-        <View style={styles.pageIcon}>
-          <Ionicons name="analytics-outline" size={22} color={colors.primary} />
-        </View>
-        <SectionTitle title="Thống kê" subtitle="So sánh thu chi theo thời gian và danh mục" />
-      </View>
-
-      <AppCard style={styles.filterCard}>
-        <View style={styles.segmentRow}>
-          <AppButton
-            title="Theo năm"
-            variant={mode === "year" ? "primary" : "secondary"}
-            onPress={() => setMode("year")}
-            style={styles.segmentButton}
-          />
-          <AppButton
-            title="Theo tháng"
-            variant={mode === "month" ? "primary" : "secondary"}
-            onPress={() => setMode("month")}
-            style={styles.segmentButton}
-          />
-        </View>
-
-        <View style={styles.periodRow}>
-          <AppButton
-            title="Trước"
-            icon="chevron-back"
-            variant="secondary"
-            onPress={() =>
-              mode === "year" ? setYear((value) => value - 1) : shiftMonth(-1, setYear, setMonth)
-            }
-            style={styles.periodButton}
-          />
-          <View style={styles.periodTextWrap}>
-            <Text style={styles.periodTitle}>{title}</Text>
-            <Text style={styles.periodSubtitle}>
-              {mode === "year" ? "12 tháng trong năm" : `${getDaysInMonth(year, month)} ngày`}
-            </Text>
-          </View>
-          <AppButton
-            title="Sau"
-            icon="chevron-forward"
-            variant="secondary"
-            onPress={() =>
-              mode === "year" ? setYear((value) => value + 1) : shiftMonth(1, setYear, setMonth)
-            }
-            style={styles.periodButton}
-          />
-        </View>
-      </AppCard>
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <View style={styles.summaryGrid}>
-        <SummaryCard title="Tổng thu" value={totals.income} variant="income" />
-        <SummaryCard title="Tổng chi" value={totals.expense} variant="expense" />
-      </View>
-      <SummaryCard title="Cân đối" value={totals.balance} />
-
-      <AppCard style={styles.chartCard}>
-        <View style={styles.chartHeader}>
-          <View>
-            <Text style={styles.chartTitle}>Biểu đồ thu chi</Text>
-            <Text style={styles.chartSubtitle}>
-              {mode === "year" ? "Theo từng tháng trong năm" : "Theo tuần trong tháng"}
-            </Text>
-          </View>
-          {loading ? <ActivityIndicator color={colors.primary} /> : null}
-        </View>
-
-        {selectedPoint ? (
-          <View style={styles.detailBox}>
-            <Text style={styles.detailLabel}>{selectedPoint.label}</Text>
-            <View style={styles.detailRow}>
-              <View style={styles.detailItem}>
-                <Text style={styles.detailItemLabel}>Thu</Text>
-                <MoneyText value={selectedPoint.income} variant="income" style={styles.detailValue} />
-              </View>
-              <View style={styles.detailItem}>
-                <Text style={styles.detailItemLabel}>Chi</Text>
-                <MoneyText value={selectedPoint.expense} variant="expense" style={styles.detailValue} />
-              </View>
-              <View style={styles.detailItem}>
-                <Text style={styles.detailItemLabel}>Chênh lệch</Text>
-                <MoneyText value={selectedPoint.net} style={styles.detailValue} />
-              </View>
-            </View>
-          </View>
-        ) : null}
-
-        <GroupedBarChart
-          data={points}
-          selectedKey={selectedKey ?? undefined}
-          onSelect={setSelectedKey}
-        />
-
-        <View style={styles.legendRow}>
-          <LegendDot color={colors.income} label="Thu" />
-          <LegendDot color={colors.expense} label="Chi" />
-        </View>
-      </AppCard>
-
-      <AppCard style={styles.chartCard}>
-        <View style={styles.chartHeader}>
-          <View>
-            <Text style={styles.chartTitle}>
-              {breakdownType === "expense" ? "Chi tiêu theo danh mục" : "Thu nhập theo danh mục"}
-            </Text>
-            <Text style={styles.chartSubtitle}>Danh mục nào nhiều nhất trong kỳ</Text>
-          </View>
-        </View>
-        <View style={styles.segmentRow}>
-          <AppButton
-            title="Khoản chi"
-            variant={breakdownType === "expense" ? "primary" : "secondary"}
-            onPress={() => setBreakdownType("expense")}
-            style={styles.segmentButton}
-          />
-          <AppButton
-            title="Khoản thu"
-            variant={breakdownType === "income" ? "primary" : "secondary"}
-            onPress={() => setBreakdownType("income")}
-            style={styles.segmentButton}
-          />
-        </View>
-        <CategoryBreakdown transactions={transactions} type={breakdownType} />
-      </AppCard>
-    </ScrollView>
-  );
 }
 
 interface StatResult {
@@ -229,94 +30,192 @@ interface StatResult {
   transactions: Transaction[];
 }
 
-function pickDefaultKey(points: StatPoint[]) {
-  const withData = [...points].reverse().find((point) => point.income > 0 || point.expense > 0);
-  return withData?.key ?? points[points.length - 1]?.key ?? null;
-}
+const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 
-async function buildYearPoints(year: number): Promise<StatResult> {
-  const results = await Promise.all(months.map((month) => fetchTransactions(year, month)));
-
-  const points = results.map((transactions, index) => {
-    const month = index + 1;
-    const summary = summarizeTransactions(transactions);
-
-    return {
-      key: String(month),
-      label: `T${month}`,
-      ...summary
-    };
-  });
-
-  return { points, transactions: results.flat() };
-}
-
-async function buildMonthPoints(year: number, month: number): Promise<StatResult> {
-  const transactions = await fetchTransactions(year, month);
-  const daysInMonth = getDaysInMonth(year, month);
-  const weekCount = Math.ceil(daysInMonth / 7);
-  const byWeek = new Map<number, Transaction[]>();
-
-  for (const transaction of transactions) {
-    const isoDate = toISODate(transaction.date);
-    const day = isoDate ? Number(isoDate.slice(8, 10)) : 0;
-
-    if (!day) {
-      continue;
-    }
-
-    const week = Math.floor((day - 1) / 7) + 1;
-    byWeek.set(week, [...(byWeek.get(week) ?? []), transaction]);
-  }
-
-  const points = Array.from({ length: weekCount }, (_, index) => {
-    const week = index + 1;
-    const summary = summarizeTransactions(byWeek.get(week) ?? []);
-
-    return {
-      key: String(week),
-      label: `Tuần ${week}`,
-      ...summary
-    };
-  });
-
-  return { points, transactions };
-}
-
-function summarizeTransactions(transactions: Transaction[]) {
-  const income = transactions
-    .filter((transaction) => transaction.categoryId.type === "income")
-    .reduce((sum, transaction) => sum + transaction.amount, 0);
-  const expense = transactions
-    .filter((transaction) => transaction.categoryId.type === "expense")
-    .reduce((sum, transaction) => sum + transaction.amount, 0);
-
+async function loadYear(year: number): Promise<StatResult> {
+  const results = await Promise.all(MONTHS.map((month) => fetchTransactions(year, month)));
   return {
-    income,
-    expense,
-    net: income - expense
+    points: results.map((items, index) => ({ key: String(index + 1), label: `T${index + 1}`, ...summarize(items) })),
+    transactions: results.flat()
   };
 }
 
-function shiftMonth(
-  step: number,
-  setYear: (updater: (value: number) => number) => void,
-  setMonth: (updater: (value: number) => number) => void
-) {
-  setMonth((currentMonth) => {
-    const nextDate = new Date(2026, currentMonth - 1 + step, 1);
-    const nextMonth = nextDate.getMonth() + 1;
-    const yearStep = nextDate.getFullYear() - 2026;
+async function loadMonth({ year, month }: MonthYear): Promise<StatResult> {
+  const transactions = await fetchTransactions(year, month);
+  const weekCount = Math.ceil(getDaysInMonth(year, month) / 7);
+  const byWeek: Transaction[][] = Array.from({ length: weekCount }, () => []);
 
-    if (yearStep !== 0) {
-      setYear((currentYear) => currentYear + yearStep);
+  for (const item of transactions) {
+    const day = Number(toISODate(item.date).slice(8, 10));
+    if (day) {
+      byWeek[Math.min(Math.floor((day - 1) / 7), weekCount - 1)].push(item);
     }
+  }
 
-    return nextMonth;
-  });
+  return {
+    points: byWeek.map((items, index) => {
+      const start = index * 7 + 1;
+      const end = Math.min(start + 6, getDaysInMonth(year, month));
+      return { key: String(index + 1), label: `${start}-${end}`, ...summarize(items) };
+    }),
+    transactions
+  };
 }
 
-function LegendDot({ color, label }: { color: string; label: string }) {
+function defaultKey(mode: Mode, period: MonthYear, points: StatPoint[]) {
+  const now = getCurrentMonthYear();
+  if (mode === "year" && period.year === now.year) {
+    return String(now.month);
+  }
+  if (mode === "month" && period.year === now.year && period.month === now.month) {
+    return String(Math.floor((new Date().getDate() - 1) / 7) + 1);
+  }
+  const active = [...points].reverse().find((point) => point.income || point.expense);
+  return active?.key ?? points[0]?.key ?? null;
+}
+
+export default function StatisticsScreen() {
+  const [mode, setMode] = useState<Mode>("year");
+  const [period, setPeriod] = useState<MonthYear>(getCurrentMonthYear);
+  const [result, setResult] = useState<StatResult>({ points: [], transactions: [] });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [breakdownType, setBreakdownType] = useState<CategoryType>("expense");
+  const latestKey = useRef("");
+
+  const load = useFocusFetch(async () => {
+    const requestKey = `${mode}-${period.year}-${period.month}`;
+    latestKey.current = requestKey;
+    setLoading(true);
+    setError(null);
+    try {
+      const next = mode === "year" ? await loadYear(period.year) : await loadMonth(period);
+      if (latestKey.current === requestKey) {
+        setResult(next);
+        setSelectedKey(defaultKey(mode, period, next.points));
+      }
+    } catch (loadError) {
+      if (latestKey.current === requestKey) {
+        setError(getApiErrorMessage(loadError, "Không thể tải thống kê"));
+      }
+    } finally {
+      if (latestKey.current === requestKey) {
+        setLoading(false);
+      }
+    }
+  }, [mode, period.year, period.month]);
+  const { refreshing, onRefresh } = useRefreshing(load);
+
+  const totals = summarize(result.transactions);
+  const selected = result.points.find((point) => point.key === selectedKey) ?? null;
+  const activeMonths = result.points.filter((point) => point.expense > 0).length || 1;
+  const avgExpense = totals.expense / (mode === "year" ? activeMonths : Math.max(result.points.length, 1));
+  const savingRate = totals.income > 0 ? Math.round((totals.net / totals.income) * 100) : null;
+
+  return (
+    <Screen title="Thống kê" subtitle="Phân tích thu chi theo thời gian" refreshing={refreshing} onRefresh={onRefresh}>
+      <SegmentedControl
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: "year", label: "Theo năm" },
+          { value: "month", label: "Theo tháng" }
+        ]}
+      />
+      <MonthSwitcher value={period} onChange={setPeriod} yearOnly={mode === "year"} />
+
+      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
+
+      <Card style={styles.totals}>
+        <TotalCell label="Tổng thu" value={totals.income} tone="income" />
+        <TotalCell label="Tổng chi" value={totals.expense} tone="expense" />
+        <TotalCell label="Cân đối" value={totals.net} tone="auto" signed />
+      </Card>
+
+      <View style={styles.insights}>
+        <Card style={styles.insight}>
+          <Text style={styles.insightLabel}>{mode === "year" ? "Chi TB / tháng" : "Chi TB / tuần"}</Text>
+          <Text style={styles.insightValue} numberOfLines={1} adjustsFontSizeToFit>
+            {formatMoney(avgExpense)} đ
+          </Text>
+        </Card>
+        <Card style={styles.insight}>
+          <Text style={styles.insightLabel}>Tỷ lệ tiết kiệm</Text>
+          <Text
+            style={[
+              styles.insightValue,
+              savingRate !== null && { color: savingRate >= 0 ? colors.income : colors.expense }
+            ]}
+          >
+            {savingRate === null ? "—" : `${savingRate}%`}
+          </Text>
+        </Card>
+      </View>
+
+      <Card style={styles.chartCard}>
+        <View style={styles.cardHeader}>
+          <View>
+            <Text style={styles.cardTitle}>Biểu đồ thu chi</Text>
+            <Text style={styles.cardSubtitle}>{mode === "year" ? "Theo từng tháng" : "Theo tuần (ngày trong tháng)"}</Text>
+          </View>
+          {loading ? <ActivityIndicator color={colors.primary} /> : null}
+        </View>
+
+        {selected ? (
+          <View style={styles.detail}>
+            <Text style={styles.detailTitle}>{mode === "year" ? `Tháng ${selected.key}` : `Ngày ${selected.label}`}</Text>
+            <View style={styles.detailRow}>
+              <DetailCell label="Thu" value={selected.income} tone="income" />
+              <DetailCell label="Chi" value={selected.expense} tone="expense" />
+              <DetailCell label="Chênh lệch" value={selected.net} tone="auto" signed />
+            </View>
+          </View>
+        ) : null}
+
+        <GroupedBarChart data={result.points} selectedKey={selectedKey} onSelect={setSelectedKey} />
+
+        <View style={styles.legend}>
+          <Legend color={colors.income} label="Thu" />
+          <Legend color={colors.expense} label="Chi" />
+        </View>
+      </Card>
+
+      <Card style={styles.chartCard}>
+        <Text style={styles.cardTitle}>Theo danh mục</Text>
+        <SegmentedControl
+          value={breakdownType}
+          onChange={setBreakdownType}
+          options={[
+            { value: "expense", label: "Khoản chi", activeColor: colors.expense },
+            { value: "income", label: "Khoản thu", activeColor: colors.income }
+          ]}
+        />
+        <CategoryBreakdown transactions={result.transactions} type={breakdownType} />
+      </Card>
+    </Screen>
+  );
+}
+
+function TotalCell({ label, value, tone, signed }: { label: string; value: number; tone: "income" | "expense" | "auto"; signed?: boolean }) {
+  return (
+    <View style={styles.totalCell}>
+      <Text style={styles.totalLabel}>{label}</Text>
+      <MoneyText value={value} tone={tone} signed={signed} style={styles.totalValue} />
+    </View>
+  );
+}
+
+function DetailCell({ label, value, tone, signed }: { label: string; value: number; tone: "income" | "expense" | "auto"; signed?: boolean }) {
+  return (
+    <View style={styles.detailCell}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <MoneyText value={value} tone={tone} signed={signed} style={styles.detailValue} />
+    </View>
+  );
+}
+
+function Legend({ color, label }: { color: string; label: string }) {
   return (
     <View style={styles.legendItem}>
       <View style={[styles.legendDot, { backgroundColor: color }]} />
@@ -326,113 +225,90 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: 16,
-    padding: 16,
-    paddingBottom: 32
+  totals: {
+    gap: spacing.md
   },
-  pageHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 12
-  },
-  pageIcon: {
-    alignItems: "center",
-    backgroundColor: colors.primarySoft,
-    borderRadius: 8,
-    height: 44,
-    justifyContent: "center",
-    width: 44
-  },
-  filterCard: {
-    gap: 14
-  },
-  segmentRow: {
-    flexDirection: "row",
-    gap: 10
-  },
-  segmentButton: {
-    flex: 1
-  },
-  periodRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 10
-  },
-  periodButton: {
-    minWidth: 96
-  },
-  periodTextWrap: {
-    alignItems: "center",
-    flex: 1,
-    gap: 2
-  },
-  periodTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: "800"
-  },
-  periodSubtitle: {
-    color: colors.muted,
-    fontSize: 13
-  },
-  error: {
-    color: colors.danger,
-    fontSize: 14
-  },
-  summaryGrid: {
-    flexDirection: "row",
-    gap: 16
-  },
-  chartCard: {
-    gap: 14
-  },
-  chartHeader: {
+  totalCell: {
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "space-between"
   },
-  chartTitle: {
+  totalLabel: {
+    color: colors.textSecondary,
+    fontSize: 15,
+    fontWeight: "600"
+  },
+  totalValue: {
+    fontSize: 18,
+    maxWidth: "60%"
+  },
+  insights: {
+    flexDirection: "row",
+    gap: spacing.md
+  },
+  insight: {
+    flex: 1,
+    gap: 4
+  },
+  insightLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  insightValue: {
     color: colors.text,
     fontSize: 18,
     fontWeight: "800"
   },
-  chartSubtitle: {
+  chartCard: {
+    gap: spacing.lg
+  },
+  cardHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between"
+  },
+  cardTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: "800"
+  },
+  cardSubtitle: {
     color: colors.muted,
     fontSize: 13,
     marginTop: 2
   },
-  detailBox: {
+  detail: {
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 8,
-    gap: 10,
-    padding: 12
+    borderRadius: 12,
+    gap: spacing.sm,
+    padding: spacing.md
   },
-  detailLabel: {
+  detailTitle: {
     color: colors.text,
     fontSize: 14,
     fontWeight: "800"
   },
   detailRow: {
     flexDirection: "row",
-    gap: 10
+    gap: spacing.sm
   },
-  detailItem: {
+  detailCell: {
     flex: 1,
-    gap: 4
+    gap: 2
   },
-  detailItemLabel: {
+  detailLabel: {
     color: colors.muted,
     fontSize: 12,
-    fontWeight: "700"
+    fontWeight: "600"
   },
   detailValue: {
-    fontSize: 15
+    fontSize: 14
   },
-  legendRow: {
+  legend: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 14
+    gap: spacing.lg,
+    justifyContent: "center"
   },
   legendItem: {
     alignItems: "center",
@@ -440,13 +316,13 @@ const styles = StyleSheet.create({
     gap: 6
   },
   legendDot: {
-    borderRadius: 999,
+    borderRadius: 5,
     height: 10,
     width: 10
   },
   legendText: {
-    color: colors.muted,
+    color: colors.textSecondary,
     fontSize: 13,
-    fontWeight: "700"
+    fontWeight: "600"
   }
 });

@@ -6,80 +6,60 @@ import {
   fetchCategories,
   updateCategory
 } from "../api/categories";
-import { getApiErrorMessage } from "../api/client";
+import { getApiErrorMessage, toAppError } from "../api/client";
 import { Category, CategoryType } from "../types";
+
+type CategoryPayload = { name: string; type: CategoryType };
 
 interface CategoryState {
   data: Category[];
+  loaded: boolean;
   loading: boolean;
   error: string | null;
-  fetchData: () => Promise<void>;
-  createItem: (payload: { name: string; type: CategoryType }) => Promise<Category>;
-  updateItem: (id: string, payload: { name: string; type: CategoryType }) => Promise<Category>;
-  removeItem: (id: string) => Promise<void>;
+  fetch: () => Promise<void>;
+  create: (payload: CategoryPayload) => Promise<Category>;
+  update: (id: string, payload: CategoryPayload) => Promise<Category>;
+  remove: (id: string) => Promise<void>;
 }
 
 export const useCategoryStore = create<CategoryState>((set) => ({
   data: [],
+  loaded: false,
   loading: false,
   error: null,
-  fetchData: async () => {
+  fetch: async () => {
+    set({ loading: true, error: null });
     try {
-      set({ loading: true, error: null });
       const data = await fetchCategories();
-      set({ data, loading: false });
+      set({ data, loaded: true, loading: false });
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể tải danh mục")
-      });
+      set({ loading: false, error: getApiErrorMessage(error, "Không thể tải danh mục") });
     }
   },
-  createItem: async (payload) => {
+  create: async (payload) => {
     try {
-      set({ loading: true, error: null });
       const item = await createCategory(payload);
-      set((state) => ({ data: [item, ...state.data], loading: false }));
+      set((state) => ({ data: [item, ...state.data] }));
       return item;
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể tạo danh mục")
-      });
-      throw error;
+      throw toAppError(error, "Không thể tạo danh mục");
     }
   },
-  updateItem: async (id, payload) => {
+  update: async (id, payload) => {
     try {
-      set({ loading: true, error: null });
       const item = await updateCategory(id, payload);
-      set((state) => ({
-        data: state.data.map((entry) => (entry._id === id ? item : entry)),
-        loading: false
-      }));
+      set((state) => ({ data: state.data.map((entry) => (entry._id === id ? item : entry)) }));
       return item;
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể cập nhật danh mục")
-      });
-      throw error;
+      throw toAppError(error, "Không thể cập nhật danh mục");
     }
   },
-  removeItem: async (id) => {
+  remove: async (id) => {
     try {
-      set({ loading: true, error: null });
       await deleteCategory(id);
-      set((state) => ({
-        data: state.data.filter((entry) => entry._id !== id),
-        loading: false
-      }));
+      set((state) => ({ data: state.data.filter((entry) => entry._id !== id) }));
     } catch (error) {
-      set({
-        loading: false,
-        error: getApiErrorMessage(error, "Không thể xóa danh mục")
-      });
-      throw error;
+      throw toAppError(error, "Không thể xóa danh mục");
     }
   }
 }));

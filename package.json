@@ -11,11 +11,17 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "ios:build": "npx eas-cli@latest build --platform ios --profile preview",
+    "ios:simulator": "npx eas-cli@latest build --platform ios --profile development",
+    "ios:submit": "npx eas-cli@latest submit --platform ios --latest",
+    "web:build": "expo export --platform web && node scripts/fix-web-assets.js",
+    "web:deploy": "npm run web:build && node scripts/deploy-web.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
     "@hookform/resolvers": "^5.2.2",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.4.0",
     "@react-navigation/elements": "^2.6.3",
     "@react-navigation/native": "^7.1.8",

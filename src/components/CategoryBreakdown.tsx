@@ -1,50 +1,35 @@
-import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { colors } from "../constants/colors";
+import { colors, spacing } from "../theme";
 import { CategoryType, Transaction } from "../types";
-import { formatMoney } from "../utils/money";
-import { EmptyState } from "./EmptyState";
-import { MoneyText } from "./MoneyText";
+import { categoryName, transactionType } from "../utils/transactions";
+import { EmptyState } from "./ui/EmptyState";
+import { MoneyText } from "./ui/MoneyText";
+import { ProgressBar } from "./ui/ProgressBar";
 
 interface CategoryBreakdownProps {
   transactions: Transaction[];
   type: CategoryType;
 }
 
-interface CategoryRow {
-  id: string;
-  name: string;
-  total: number;
-}
-
 export function CategoryBreakdown({ transactions, type }: CategoryBreakdownProps) {
-  const rows = useMemo(() => {
-    const grouped = new Map<string, CategoryRow>();
+  const grouped = new Map<string, { id: string; name: string; total: number; count: number }>();
 
-    for (const transaction of transactions) {
-      const category = transaction.categoryId;
-
-      if (!category || category.type !== type) {
-        continue;
-      }
-
-      const existing = grouped.get(category._id);
-
-      if (existing) {
-        existing.total += transaction.amount;
-      } else {
-        grouped.set(category._id, {
-          id: category._id,
-          name: category.name,
-          total: transaction.amount
-        });
-      }
+  for (const transaction of transactions) {
+    if (transactionType(transaction) !== type) {
+      continue;
     }
+    const id = transaction.categoryId?._id ?? "unknown";
+    const existing = grouped.get(id);
+    if (existing) {
+      existing.total += transaction.amount;
+      existing.count += 1;
+    } else {
+      grouped.set(id, { id, name: categoryName(transaction), total: transaction.amount, count: 1 });
+    }
+  }
 
-    return Array.from(grouped.values()).sort((a, b) => b.total - a.total);
-  }, [transactions, type]);
-
+  const rows = Array.from(grouped.values()).sort((a, b) => b.total - a.total);
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const tone = type === "income" ? colors.income : colors.expense;
   const track = type === "income" ? colors.incomeSoft : colors.expenseSoft;
@@ -52,8 +37,9 @@ export function CategoryBreakdown({ transactions, type }: CategoryBreakdownProps
   if (!rows.length) {
     return (
       <EmptyState
+        icon="pie-chart-outline"
         title={type === "income" ? "Chưa có khoản thu" : "Chưa có khoản chi"}
-        description="Chưa có giao dịch trong kỳ này để thống kê theo danh mục."
+        description="Không có giao dịch trong kỳ này."
       />
     );
   }
@@ -61,38 +47,29 @@ export function CategoryBreakdown({ transactions, type }: CategoryBreakdownProps
   return (
     <View style={styles.list}>
       {rows.map((row) => {
-        const percent = total > 0 ? Math.round((row.total / total) * 100) : 0;
-
+        const ratio = total > 0 ? row.total / total : 0;
         return (
           <View key={row.id} style={styles.row}>
             <View style={styles.rowHeader}>
               <Text style={styles.name} numberOfLines={1}>
                 {row.name}
               </Text>
-              <Text style={styles.percent}>{percent}%</Text>
+              <MoneyText value={row.total} tone={type} style={styles.amount} />
             </View>
-            <View style={[styles.track, { backgroundColor: track }]}>
-              <View style={[styles.bar, { backgroundColor: tone, width: `${Math.max(percent, 2)}%` }]} />
-            </View>
-            <MoneyText
-              value={row.total}
-              variant={type === "income" ? "income" : "expense"}
-              style={styles.amount}
-            />
+            <ProgressBar progress={Math.max(ratio, 0.02)} color={tone} track={track} />
+            <Text style={styles.meta}>
+              {Math.round(ratio * 100)}% · {row.count} giao dịch
+            </Text>
           </View>
         );
       })}
-      <View style={styles.totalRow}>
-        <Text style={styles.totalLabel}>Tổng cộng</Text>
-        <Text style={styles.totalValue}>{formatMoney(total)} đ</Text>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   list: {
-    gap: 14
+    gap: spacing.lg
   },
   row: {
     gap: 6
@@ -100,49 +77,22 @@ const styles = StyleSheet.create({
   rowHeader: {
     alignItems: "center",
     flexDirection: "row",
+    gap: spacing.md,
     justifyContent: "space-between"
   },
   name: {
     color: colors.text,
     flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
-    paddingRight: 8
-  },
-  percent: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: "700"
-  },
-  track: {
-    borderRadius: 999,
-    height: 10,
-    overflow: "hidden",
-    width: "100%"
-  },
-  bar: {
-    borderRadius: 999,
-    height: 10
+    fontSize: 15,
+    fontWeight: "600"
   },
   amount: {
-    fontSize: 15
-  },
-  totalRow: {
-    alignItems: "center",
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingTop: 12
-  },
-  totalLabel: {
-    color: colors.muted,
-    fontSize: 14,
-    fontWeight: "700"
-  },
-  totalValue: {
-    color: colors.text,
     fontSize: 15,
-    fontWeight: "800"
+    maxWidth: "50%"
+  },
+  meta: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "600"
   }
 });

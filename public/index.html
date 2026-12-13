@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>Thu chi</title>
+    <meta name="description" content="Quản lý thu chi cá nhân" />
+    <meta name="theme-color" content="#F2F4F7" />
+    <!-- Cho phép "Thêm vào Màn hình chính" trên iPhone chạy toàn màn hình như app -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Thu chi" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background-color: #f2f4f7;
+      }
+      body {
+        overflow: hidden;
+        overscroll-behavior: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+        /* Màn hình rộng (máy tính/iPad): giữ khung kiểu điện thoại ở giữa cho khỏi bị kéo giãn */
+        width: 100%;
+        max-width: 560px;
+        margin: 0 auto;
+        position: relative;
+      }
+      @media (min-width: 600px) {
+        html,
+        body {
+          background-color: #e4e7ec;
+        }
+        #root {
+          background-color: #f2f4f7;
+          box-shadow: 0 0 24px rgba(15, 23, 42, 0.08);
+        }
+      }
+      /* iOS Safari phóng to trang khi ô nhập có cỡ chữ < 16px */
+      input,
+      textarea {
+        font-size: 16px !important;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>Bạn cần bật JavaScript để dùng ứng dụng.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
